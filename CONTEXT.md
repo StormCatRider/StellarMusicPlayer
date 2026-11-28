@@ -1,7 +1,7 @@
 # CONTEXT.md — Stellar Music Player
 
 > Pega o adjunta este archivo al inicio de un chat nuevo para continuar el proyecto.
-> Última actualización: 28 nov 2026 · Versión 1.0 (primera entrega, **aún sin compilar**)
+> Última actualización: 28 nov 2026 · Versión 1.0 (compila ✅ en GitHub Actions)
 
 ## 1. Qué es
 
@@ -88,7 +88,8 @@ app/src/main/java/com/stellar/musicplayer/
 ## 4. Estado actual
 
 - ✅ Código completo (~4,750 líneas de Kotlin) y recursos entregados en `StellarMusicPlayer.zip`.
-- ⚠️ **No se ha compilado.** Al escribirlo no había Android SDK ni internet disponibles. Es probable que el primer build marque errores menores (imports, firmas de APIs de Media3/Compose). Corregirlos es lo primero.
+- ✅ **Compila.** GitHub Actions (`.github/workflows/build-apk.yml`) corre `assembleDebug` en cada push a `main` o `initial-app`. En `main` además publica `StellarMusicPlayer.apk` en **Releases** (tag `v1.0.<n>`).
+- ℹ️ Firma: el APK usa la llave de debug del runner, que cambia en cada build. Para actualizar puede ser necesario desinstalar primero. Mejora pendiente: llave propia guardada en GitHub Secrets (nunca en el repo).
 - ⚠️ Falta probarlo en un dispositivo real: widget, Android Auto, ecualizador y reanudar con audífonos.
 
 ## 5. Limitaciones conocidas
@@ -104,7 +105,8 @@ app/src/main/java/com/stellar/musicplayer/
 
 ## 6. Ideas para siguientes versiones
 
-- Corregir errores del primer build y probar en el Pixel.
+- Probar en el Pixel y corregir lo que falle en el uso real.
+- Firma con llave propia vía GitHub Secrets para actualizar sin desinstalar.
 - Crossfade real con dos ExoPlayer.
 - Leer letras incrustadas.
 - Reordenar la cola arrastrando.
