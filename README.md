@@ -1,2 +1,81 @@
-# StellarMusicPlayer
-My music player
+# Stellar Music Player
+
+Reproductor de música personal, 100 % offline, para Android. Su diseño está inspirado en el Walkman de Sony.
+Está hecho en **Kotlin + Jetpack Compose + Media3 (ExoPlayer)**.
+
+## Cómo compilar
+
+1. Abre la carpeta `StellarMusicPlayer` en **Android Studio** (Ladybug o más nuevo).
+2. Espera a que Gradle sincronice. La primera vez descarga las dependencias, así que necesitas internet solo para compilar.
+3. Conecta tu teléfono y presiona **Run ▶**. También puedes usar *Build → Build APK(s)*.
+
+- Android mínimo: **10 (API 29)**. Target: API 35.
+- JDK 17 (viene incluido en Android Studio).
+
+## Navegación en cruz (estilo Walkman)
+
+```
+                 ↓ desliza abajo
+                    SONIDO
+   → FAVORITOS   REPRODUCTOR   COLA ←
+                  BIBLIOTECA
+                 ↑ desliza arriba
+```
+
+En la pantalla de reproducción:
+- Desliza **hacia arriba** para abrir la Biblioteca.
+- Desliza **hacia abajo** para abrir Sonido (ecualizador, transiciones y temporizador).
+- Desliza **a la izquierda** para abrir la Cola.
+- Desliza **a la derecha** para abrir Favoritos.
+
+También hay botones en la barra superior. Para volver al reproductor puedes usar la flecha, el botón atrás, el mini reproductor o arrastrar la cabecera.
+
+## Funciones
+
+| Área | Qué hace |
+|---|---|
+| Biblioteca | Canciones, álbumes, artistas, géneros, **explorador de carpetas**, playlists y búsqueda |
+| Reproducción | Gapless, aleatorio, repetir (todo/una), cola editable (subir, bajar, quitar) y guardar la cola como playlist |
+| Info técnica | Códec · kHz · bits · kbps y sello **Hi-Res** (más de 48 kHz o más de 16 bits, sin pérdida) |
+| Fondo | Toma el color de la portada, como el Walkman |
+| Letras | `.lrc` sincronizadas. La línea actual se resalta y puedes tocar una línea para saltar a ese momento |
+| Sonido | Ecualizador gráfico con 8 presets Stellar, los presets del fabricante y los tuyos. También refuerzo de graves |
+| Transiciones | Gapless (0 s) o fundido de 1 a 12 s |
+| Temporizador | 15–120 min, con bajada suave del volumen |
+| Playlists | Se guardan como archivos `.m3u` reales. Puedes importarlas y exportarlas |
+| Temas | 13 temas incluidos y un editor de temas propios (7 colores, selector HSV o código hex) |
+| Controles | Notificación, pantalla de bloqueo, botones de audífonos Bluetooth y **Android Auto** |
+| Audífonos | Pausa al desconectarlos y reanuda al conectarlos (cable, USB, Bluetooth) |
+| Widget | Estilo WALKMAN Home: portada grande con anterior, play/pausa y siguiente |
+| Reanudar | Recuerda la cola y la posición aunque cierres la app |
+
+## Letras .lrc
+
+Coloca el archivo `.lrc` en la misma carpeta y con el mismo nombre que la canción:
+
+```
+Música/Álbum/01 Canción.flac
+Música/Álbum/01 Canción.lrc
+```
+
+En Android 11 o más nuevo, Android pide el permiso **"Acceso a todos los archivos"** para poder leer los `.lrc`. Stellar lo solicita desde la pantalla de letra o desde Ajustes.
+
+## Notas honestas
+
+- **Crossfade:** ExoPlayer no mezcla dos canciones al mismo tiempo. Stellar hace un *fundido* en su lugar: baja el volumen al final de una canción y lo sube al inicio de la siguiente.
+- **Bit-perfect:** Android remuestrea el audio a la frecuencia del sistema. La info técnica que ves es la del archivo, no la de la salida.
+- **ALAC / DSD:** dependen de los decodificadores de tu teléfono. FLAC, WAV, MP3, AAC, OGG y Opus funcionan en todos.
+- **Reanudar al conectar audífonos:** funciona mientras el servicio de Stellar sigue vivo, es decir, con la app abierta o pausada recientemente. Si Android cerró la app, usa el botón play de tus audífonos.
+- **Android Auto:** para usarlo con una app instalada fuera de Play Store, activa *Fuentes desconocidas* en los ajustes de desarrollador de Android Auto.
+
+## Estructura
+
+```
+app/src/main/java/com/stellar/musicplayer/
+├── data/        MusicRepository (MediaStore), SettingsStore, PlaylistStore (.m3u),
+│                ArtworkLoader, TrackInfoReader (Hi-Res), Lyrics (.lrc)
+├── playback/    PlaybackService (Media3 + Auto), AudioEffects (EQ), SleepTimer, BrowseTree
+├── widget/      Widget estilo WALKMAN Home
+└── ui/          StellarRoot (navegación en cruz), player/, library/, queue/,
+                 favorites/, sound/, settings/ (temas + editor), theme/ (13 paletas)
+```

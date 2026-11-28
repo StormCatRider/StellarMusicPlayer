@@ -1,0 +1,147 @@
+package com.stellar.musicplayer.data
+
+import android.content.Context
+import android.content.SharedPreferences
+import com.stellar.musicplayer.ui.theme.StellarPalette
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
+import org.json.JSONArray
+import org.json.JSONObject
+
+data class UserEqPreset(val name: String, val levels: List<Int>)
+
+data class Settings(
+    val themeId: String = "walkman",
+    val customThemes: List<StellarPalette> = emptyList(),
+    val coverTint: Boolean = true,
+    val showTechInfo: Boolean = true,
+    val resumeOnHeadphones: Boolean = true,
+    /** 0 = gapless (sin fundido). */
+    val crossfadeMs: Int = 0,
+    val eqEnabled: Boolean = false,
+    /** Nombre del preset elegido (para resaltar el chip). */
+    val eqPresetLabel: String = "Plano",
+    /** Niveles por banda en milibeles (100 mB = 1 dB). */
+    val eqBands: List<Int> = emptyList(),
+    val eqUserPresets: List<UserEqPreset> = emptyList(),
+    /** 0..1000 */
+    val bassBoost: Int = 0,
+    val minDurationSec: Int = 30,
+    val favorites: Set<String> = emptySet(),
+)
+
+data class PlaybackSnapshot(
+    val ids: List<Long>,
+    val index: Int,
+    val positionMs: Long,
+    val title: String,
+    val artist: String,
+)
+
+/**
+ * Ajustes en SharedPreferences expuestos como StateFlow.
+ * La app y el servicio viven en el mismo proceso, así que ambos leen el mismo estado.
+ */
+object SettingsStore {
+    private lateinit var prefs: SharedPreferences
+    private lateinit var snapPrefs: SharedPreferences
+
+    private val _state = MutableStateFlow(Settings())
+    val state: StateFlow<Settings> = _state
+
+    fun init(context: Context) {
+        prefs = context.getSharedPreferences("stellar_settings", Context.MODE_PRIVATE)
+        snapPrefs = context.getSharedPreferences("stellar_snapshot", Context.MODE_PRIVATE)
+        _state.value = read()
+    }
+
+    fun update(transform: (Settings) -> Settings) {
+        _state.update(transform)
+        write(_state.value)
+    }
+
+    fun isFavorite(song: Song) = song.path in _state.value.favorites
+
+    fun toggleFavorite(song: Song) = update {
+        val favs = it.favorites.toMutableSet()
+        if (!favs.add(song.path)) favs.remove(song.path)
+        it.copy(favorites = favs)
+    }
+
+    private fun read(): Settings {
+        val d = Settings()
+        return Settings(
+            themeId = prefs.getString("themeId", d.themeId) ?: d.themeId,
+            customThemes = StellarPalette.listFromJson(prefs.getString("customThemes", "[]")),
+            coverTint = prefs.getBoolean("coverTint", d.coverTint),
+            showTechInfo = prefs.getBoolean("showTechInfo", d.showTechInfo),
+            resumeOnHeadphones = prefs.getBoolean("resumeOnHeadphones", d.resumeOnHeadphones),
+            crossfadeMs = prefs.getInt("crossfadeMs", d.crossfadeMs),
+            eqEnabled = prefs.getBoolean("eqEnabled", d.eqEnabled),
+            eqPresetLabel = prefs.getString("eqPresetLabel", d.eqPresetLabel) ?: d.eqPresetLabel,
+            eqBands = prefs.getString("eqBands", "")!!.split(',').mapNotNull { it.trim().toIntOrNull() },
+            eqUserPresets = readUserPresets(prefs.getString("eqUserPresets", "[]")),
+            bassBoost = prefs.getInt("bassBoost", d.bassBoost),
+            minDurationSec = prefs.getInt("minDurationSec", d.minDurationSec),
+            favorites = prefs.getStringSet("favorites", emptySet())!!.toSet(),
+        )
+    }
+
+    private fun write(s: Settings) {
+        prefs.edit()
+            .putString("themeId", s.themeId)
+            .putString("customThemes", StellarPalette.listToJson(s.customThemes))
+            .putBoolean("coverTint", s.coverTint)
+            .putBoolean("showTechInfo", s.showTechInfo)
+            .putBoolean("resumeOnHeadphones", s.resumeOnHeadphones)
+            .putInt("crossfadeMs", s.crossfadeMs)
+            .putBoolean("eqEnabled", s.eqEnabled)
+            .putString("eqPresetLabel", s.eqPresetLabel)
+            .putString("eqBands", s.eqBands.joinToString(","))
+            .putString("eqUserPresets", writeUserPresets(s.eqUserPresets))
+            .putInt("bassBoost", s.bassBoost)
+            .putInt("minDurationSec", s.minDurationSec)
+            .putStringSet("favorites", HashSet(s.favorites))
+            .apply()
+    }
+
+    private fun readUserPresets(json: String?): List<UserEqPreset> = runCatching {
+        val arr = JSONArray(json ?: "[]")
+        (0 until arr.length()).map { i ->
+            val o = arr.getJSONObject(i)
+            val lv = o.getJSONArray("levels")
+            UserEqPreset(o.getString("name"), (0 until lv.length()).map { lv.getInt(it) })
+        }
+    }.getOrDefault(emptyList())
+
+    private fun writeUserPresets(list: List<UserEqPreset>): String = JSONArray().apply {
+        list.forEach { p ->
+            put(JSONObject().put("name", p.name).put("levels", JSONArray(p.levels)))
+        }
+    }.toString()
+
+    // ---------- Estado de reproducción para reanudar ----------
+
+    fun saveSnapshot(snapshot: PlaybackSnapshot) {
+        snapPrefs.edit()
+            .putString("ids", snapshot.ids.joinToString(","))
+            .putInt("index", snapshot.index)
+            .putLong("position", snapshot.positionMs)
+            .putString("title", snapshot.title)
+            .putString("artist", snapshot.artist)
+            .apply()
+    }
+
+    fun loadSnapshot(): PlaybackSnapshot? {
+        val ids = snapPrefs.getString("ids", "")!!.split(',').mapNotNull { it.toLongOrNull() }
+        if (ids.isEmpty()) return null
+        return PlaybackSnapshot(
+            ids = ids,
+            index = snapPrefs.getInt("index", 0),
+            positionMs = snapPrefs.getLong("position", 0),
+            title = snapPrefs.getString("title", "") ?: "",
+            artist = snapPrefs.getString("artist", "") ?: "",
+        )
+    }
+}

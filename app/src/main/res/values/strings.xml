@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Stellar</string>
+    <string name="widget_name">Stellar Music</string>
+    <string name="widget_empty">Stellar Music Player</string>
+    <string name="widget_hint">Toca ▶ para reanudar</string>
+    <string name="cd_prev">Anterior</string>
+    <string name="cd_play">Reproducir o pausar</string>
+    <string name="cd_next">Siguiente</string>
+    <string name="cd_art">Portada</string>
+</resources>
