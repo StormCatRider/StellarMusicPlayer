@@ -11,6 +11,7 @@ No es para Play Store: se instala directo en el teléfono del dueño (por eso se
 - **Stack:** Kotlin 2.1.0 · Jetpack Compose (BOM 2024.12.01, Material 3) · Media3 1.5.1 (ExoPlayer + MediaLibraryService) · Palette · Coroutines.
 - **Gradle:** AGP 8.7.3 · Gradle 8.11.1 · JDK 17 · minSdk **29** (Android 10) · target/compile **35**.
 - **Paquete:** `com.stellar.musicplayer`.
+- **Repositorio:** https://github.com/StormCatRider/StellarMusicPlayer (rama `main`; la v1.0 entró por el PR #1 desde `initial-app`).
 - **Sin base de datos:** los ajustes viven en SharedPreferences y las playlists son archivos `.m3u` reales.
 - **Sin librerías de imágenes:** las portadas se cargan con `loadThumbnail` o con `MediaMetadataRetriever`.
 - **Idioma de la UI:** español.
