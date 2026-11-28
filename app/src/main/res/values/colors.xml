@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="stellar_window">#FF0B0B0D</color>
+    <color name="ic_launcher_background">#FF090E3C</color>
+    <color name="widget_bg">#E6141418</color>
+    <color name="widget_text">#FFF2F2F2</color>
+    <color name="widget_text_muted">#FFA0A0AA</color>
+    <color name="widget_accent">#FFFF7A1A</color>
+</resources>

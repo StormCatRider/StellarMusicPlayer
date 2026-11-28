@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Silueta de gatito con audífonos (icono de notificación) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Cabeza con orejas -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M6,10 L6,4.5 L9.6,7.6 Q12,7 14.4,7.6 L18,4.5 L18,10 Q19.5,12.5 18.3,15.6 Q16.6,19.5 12,19.5 Q7.4,19.5 5.7,15.6 Q4.5,12.5 6,10 Z" />
+    <!-- Arco de los audífonos -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.6"
+        android:pathData="M3.2,13 Q3.2,2.5 12,2.5 Q20.8,2.5 20.8,13" />
+    <!-- Almohadillas -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M1.5,12.5 h3 v5.5 h-3 Z M19.5,12.5 h3 v5.5 h-3 Z" />
+</vector>
