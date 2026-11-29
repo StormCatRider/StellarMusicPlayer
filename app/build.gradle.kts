@@ -66,6 +66,9 @@ dependencies {
     // Color de portada
     implementation("androidx.palette:palette-ktx:1.0.0")
 
+    // Editar etiquetas y portadas dentro del archivo
+    implementation("net.jthink:jaudiotagger:3.0.1")
+
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-guava:1.9.0")
     implementation("com.google.guava:guava:33.3.1-android")

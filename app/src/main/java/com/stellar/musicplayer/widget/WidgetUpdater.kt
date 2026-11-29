@@ -5,7 +5,10 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color
 import android.widget.RemoteViews
+import androidx.core.graphics.ColorUtils
+import androidx.palette.graphics.Palette
 import com.stellar.musicplayer.MainActivity
 import com.stellar.musicplayer.R
 import com.stellar.musicplayer.data.ArtworkLoader
@@ -25,19 +28,34 @@ object WidgetUpdater {
     suspend fun update(context: Context, song: Song?, isPlaying: Boolean) {
         if (ids(context).isEmpty()) return
         val art = song?.let { ArtworkLoader.load(context, it, 320) }
-        push(context, song?.title, song?.artist, isPlaying, art)
+        val tint = art?.let { bmp ->
+            val p = Palette.from(bmp).maximumColorCount(12).generate()
+            (p.darkVibrantSwatch ?: p.darkMutedSwatch ?: p.dominantSwatch)?.rgb
+        }
+        push(context, song?.title, song?.artist, isPlaying, art, tint)
     }
 
     /** Estado inicial (servicio apagado): muestra la última canción guardada. */
     fun pushIdle(context: Context) {
         val snap = SettingsStore.loadSnapshot()
-        push(context, snap?.title?.ifEmpty { null }, snap?.artist?.ifEmpty { null }, false, null)
+        push(context, snap?.title?.ifEmpty { null }, snap?.artist?.ifEmpty { null }, false, null, null)
     }
 
-    private fun push(context: Context, title: String?, artist: String?, isPlaying: Boolean, art: android.graphics.Bitmap?) {
+    private fun push(
+        context: Context,
+        title: String?,
+        artist: String?,
+        isPlaying: Boolean,
+        art: android.graphics.Bitmap?,
+        tint: Int?,
+    ) {
         val widgetIds = ids(context)
         if (widgetIds.isEmpty()) return
         val views = RemoteViews(context.packageName, R.layout.widget_stellar).apply {
+            // Fondo del color de la portada, oscurecido para que el texto blanco se lea
+            val bg = tint?.let { ColorUtils.blendARGB(it, Color.BLACK, 0.45f) } ?: 0xFF141418.toInt()
+            setInt(R.id.widget_bg_tint, "setColorFilter", bg)
+            setInt(R.id.widget_bg_tint, "setImageAlpha", 235)
             setTextViewText(R.id.widget_title, title ?: context.getString(R.string.widget_empty))
             setTextViewText(R.id.widget_artist, artist ?: context.getString(R.string.widget_hint))
             if (art != null) setImageViewBitmap(R.id.widget_art, art)

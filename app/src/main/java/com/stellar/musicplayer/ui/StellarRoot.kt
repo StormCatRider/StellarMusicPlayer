@@ -10,6 +10,8 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -36,7 +38,9 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,6 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -54,71 +59,148 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.stellar.musicplayer.R
+import com.stellar.musicplayer.data.Mix
 import com.stellar.musicplayer.data.MusicRepository
+import com.stellar.musicplayer.data.SettingsStore
+import com.stellar.musicplayer.playback.CarMode
+import com.stellar.musicplayer.ui.car.CarModeScreen
+import com.stellar.musicplayer.ui.components.LocalAudioPulse
+import com.stellar.musicplayer.ui.components.horizontalSwipe
+import com.stellar.musicplayer.ui.components.rememberAudioPulse
+import com.stellar.musicplayer.ui.components.rememberEdgeSwipe
 import com.stellar.musicplayer.ui.favorites.FavoritesScreen
+import com.stellar.musicplayer.ui.home.HomeScreen
+import com.stellar.musicplayer.ui.home.MixScreen
 import com.stellar.musicplayer.ui.library.LibraryScreen
 import com.stellar.musicplayer.ui.player.PlayerScreen
 import com.stellar.musicplayer.ui.queue.QueueScreen
 import com.stellar.musicplayer.ui.settings.SettingsScreen
 import com.stellar.musicplayer.ui.sound.SoundScreen
+import com.stellar.musicplayer.ui.stats.StatsScreen
+import com.stellar.musicplayer.ui.stats.WrappedScreen
 
 /**
- * Las 5 pantallas en cruz, como el Walkman:
+ * La cruz, con Inicio al centro (como el Walkman):
  *
- *                 SONIDO (↓)
- *  FAVORITOS (→)  REPRODUCTOR  COLA (←)
- *                 BIBLIOTECA (↑)
+ *                   SONIDO   (↓ estando arriba en Inicio)
+ *   FAVORITOS (→)   INICIO   COLA (←)
+ *                 BIBLIOTECA (↑ al llegar al final de Inicio)
+ *
+ * Para regresar se hace el movimiento contrario. El reproductor se abre
+ * desde el mini reproductor y se cierra deslizando hacia abajo.
  */
-enum class Pane { PLAYER, LIBRARY, SOUND, QUEUE, FAVORITES }
+enum class Pane { HOME, LIBRARY, SOUND, QUEUE, FAVORITES }
 
 @Composable
-fun StellarRoot(vm: PlayerViewModel) {
-    var pane by rememberSaveable { mutableStateOf(Pane.PLAYER) }
+fun StellarRoot(vm: PlayerViewModel, carRequested: Boolean, onCarRequestHandled: () -> Unit) {
+    val settings by SettingsStore.state.collectAsState()
+    val carActive by CarMode.active.collectAsState()
+    var pane by rememberSaveable { mutableStateOf(Pane.HOME) }
+    var showPlayer by rememberSaveable { mutableStateOf(false) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
+    var showStats by rememberSaveable { mutableStateOf(false) }
+    var showWrapped by rememberSaveable { mutableStateOf(false) }
+    var manualCar by rememberSaveable { mutableStateOf(false) }
+    var openMix by remember { mutableStateOf<Mix?>(null) }
+    val showCar = carActive || manualCar
 
-    BackHandler(enabled = pane != Pane.PLAYER && !showSettings) { pane = Pane.PLAYER }
-    BackHandler(enabled = showSettings) { showSettings = false }
-
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-    ) {
-        AnimatedContent(
-            targetState = pane,
-            transitionSpec = { paneTransition() },
-            label = "pane",
-        ) { p ->
-            val toPlayer = { pane = Pane.PLAYER }
-            when (p) {
-                Pane.PLAYER -> PlayerScreen(vm, onNavigate = { pane = it }, onOpenSettings = { showSettings = true })
-                Pane.LIBRARY -> LibraryScreen(vm, onBack = toPlayer)
-                Pane.SOUND -> SoundScreen(vm, onBack = toPlayer)
-                Pane.QUEUE -> QueueScreen(vm, onBack = toPlayer)
-                Pane.FAVORITES -> FavoritesScreen(vm, onBack = toPlayer)
-            }
+    LaunchedEffect(carRequested) {
+        if (carRequested) {
+            manualCar = true
+            onCarRequestHandled()
         }
-        AnimatedVisibility(
-            visible = showSettings,
-            enter = slideInHorizontally { it } + fadeIn(),
-            exit = slideOutHorizontally { it } + fadeOut(),
+    }
+
+    // Atrás: el que esté encima se cierra primero (los últimos registrados tienen prioridad)
+    BackHandler(enabled = pane != Pane.HOME) { pane = Pane.HOME }
+    BackHandler(enabled = openMix != null) { openMix = null }
+    BackHandler(enabled = showPlayer) { showPlayer = false }
+    BackHandler(enabled = showStats) { showStats = false }
+    BackHandler(enabled = showSettings) { showSettings = false }
+    BackHandler(enabled = showWrapped) { showWrapped = false }
+    BackHandler(enabled = showCar) { manualCar = false; CarMode.exit() }
+
+    val pulse = rememberAudioPulse(settings.animatedBg && !settings.hifiMode)
+    val openPlayer = { showPlayer = true }
+
+    CompositionLocalProvider(LocalAudioPulse provides pulse) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
         ) {
-            // Bloquea gestos para que no lleguen al reproductor de abajo
-            Box(Modifier.fillMaxSize().pointerInput(Unit) {}) {
+            AnimatedContent(targetState = pane, transitionSpec = { paneTransition() }, label = "pane") { p ->
+                val toHome = { pane = Pane.HOME }
+                when (p) {
+                    Pane.HOME -> HomeScreen(
+                        vm = vm,
+                        onNavigate = { pane = it },
+                        onOpenPlayer = openPlayer,
+                        onOpenSettings = { showSettings = true },
+                        onOpenStats = { showStats = true },
+                        onOpenWrapped = { showWrapped = true },
+                        onOpenCar = { manualCar = true },
+                        onOpenMix = { openMix = it },
+                    )
+                    Pane.LIBRARY -> LibraryScreen(vm, onBack = toHome, onOpenPlayer = openPlayer)
+                    Pane.SOUND -> Box(Modifier.nestedScroll(rememberEdgeSwipe(onPushUpAtBottom = toHome))) {
+                        SoundScreen(vm, onBack = toHome, onOpenPlayer = openPlayer)
+                    }
+                    Pane.QUEUE -> Box(Modifier.horizontalSwipe(onSwipeRight = toHome)) {
+                        QueueScreen(vm, onBack = toHome, onOpenPlayer = openPlayer)
+                    }
+                    Pane.FAVORITES -> Box(Modifier.horizontalSwipe(onSwipeLeft = toHome)) {
+                        FavoritesScreen(vm, onBack = toHome, onOpenPlayer = openPlayer)
+                    }
+                }
+            }
+
+            Overlay(openMix != null, slideInHorizontally { it } + fadeIn(), slideOutHorizontally { it } + fadeOut()) {
+                openMix?.let { mix -> MixScreen(mix, vm, onBack = { openMix = null }, onOpenPlayer = openPlayer) }
+            }
+            Overlay(showPlayer, slideInVertically { it }, slideOutVertically { it }) {
+                PlayerScreen(
+                    vm,
+                    onClose = { showPlayer = false },
+                    onOpenQueue = { showPlayer = false; pane = Pane.QUEUE },
+                )
+            }
+            Overlay(showStats, slideInHorizontally { it } + fadeIn(), slideOutHorizontally { it } + fadeOut()) {
+                StatsScreen(onBack = { showStats = false }, onOpenWrapped = { showWrapped = true })
+            }
+            Overlay(showSettings, slideInHorizontally { it } + fadeIn(), slideOutHorizontally { it } + fadeOut()) {
                 SettingsScreen(onBack = { showSettings = false })
+            }
+            Overlay(showWrapped, fadeIn(), fadeOut()) {
+                WrappedScreen(onClose = { showWrapped = false })
+            }
+            Overlay(showCar, fadeIn(), fadeOut()) {
+                CarModeScreen(vm, onExit = { manualCar = false; CarMode.exit() })
             }
         }
     }
 }
 
+/** Capa a pantalla completa que bloquea los gestos de lo que está abajo. */
+@Composable
+private fun Overlay(visible: Boolean, enter: EnterTransition, exit: ExitTransition, content: @Composable () -> Unit) {
+    AnimatedVisibility(visible = visible, enter = enter, exit = exit) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .pointerInput(Unit) {}
+        ) { content() }
+    }
+}
+
 /** Cada pantalla entra desde el lado opuesto al deslizamiento. */
 private fun AnimatedContentTransitionScope<Pane>.paneTransition(): ContentTransform {
-    val opening = targetState != Pane.PLAYER
+    val opening = targetState != Pane.HOME
     val side = if (opening) targetState else initialState
     val spec = tween<IntOffset>(320, easing = FastOutSlowInEasing)
     val fade = tween<Float>(320)
     return when (side) {
-        // Biblioteca vive "abajo": al abrir sube desde abajo
+        // Biblioteca vive "abajo"
         Pane.LIBRARY -> if (opening)
             (slideInVertically(spec) { it } + fadeIn(fade)) togetherWith (slideOutVertically(spec) { -it / 3 } + fadeOut(fade))
         else (slideInVertically(spec) { -it / 3 } + fadeIn(fade)) togetherWith (slideOutVertically(spec) { it } + fadeOut(fade))
@@ -134,7 +216,7 @@ private fun AnimatedContentTransitionScope<Pane>.paneTransition(): ContentTransf
         Pane.FAVORITES -> if (opening)
             (slideInHorizontally(spec) { -it } + fadeIn(fade)) togetherWith (slideOutHorizontally(spec) { it / 3 } + fadeOut(fade))
         else (slideInHorizontally(spec) { it / 3 } + fadeIn(fade)) togetherWith (slideOutHorizontally(spec) { -it } + fadeOut(fade))
-        Pane.PLAYER -> fadeIn(fade) togetherWith fadeOut(fade)
+        Pane.HOME -> fadeIn(fade) togetherWith fadeOut(fade)
     }
 }
 

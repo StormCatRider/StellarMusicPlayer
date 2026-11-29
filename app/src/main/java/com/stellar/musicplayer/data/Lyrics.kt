@@ -80,3 +80,35 @@ object LyricsLoader {
         }.getOrNull()
     }
 }
+
+/** Guarda letras como .lrc junto a la canción. */
+object LyricsWriter {
+    fun formatTime(ms: Long): String {
+        val t = ms.coerceAtLeast(0)
+        return "%02d:%02d.%02d".format(t / 60_000, (t / 1000) % 60, (t % 1000) / 10)
+    }
+
+    /** Arma el texto LRC. Las líneas sin tiempo se guardan como letra simple si ninguna tiene tiempo. */
+    fun build(song: Song, lines: List<String>, times: List<Long?>): String = buildString {
+        appendLine("[ti:${song.title}]")
+        appendLine("[ar:${song.artist}]")
+        appendLine("[al:${song.album}]")
+        appendLine("[by:Stellar Music Player]")
+        val anyTimed = times.any { it != null }
+        lines.forEachIndexed { i, line ->
+            val t = times.getOrNull(i)
+            when {
+                t != null -> appendLine("[${formatTime(t)}]$line")
+                !anyTimed -> appendLine(line)
+            }
+        }
+    }
+
+    suspend fun save(song: Song, content: String): Boolean = withContext(Dispatchers.IO) {
+        if (!LyricsLoader.canReadFiles()) return@withContext false
+        runCatching {
+            File(song.path.substringBeforeLast('.') + ".lrc").writeText(content)
+            true
+        }.getOrDefault(false)
+    }
+}

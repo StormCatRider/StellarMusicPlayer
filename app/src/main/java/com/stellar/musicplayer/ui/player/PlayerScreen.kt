@@ -4,14 +4,12 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
@@ -33,25 +31,27 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
-import androidx.compose.material.icons.rounded.Equalizer
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
-import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Lyrics
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.RepeatOne
-import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
-import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -77,95 +77,80 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.media3.common.Player
-import androidx.palette.graphics.Palette
-import com.stellar.musicplayer.R
 import com.stellar.musicplayer.data.Lyrics
 import com.stellar.musicplayer.data.LyricsLoader
-import com.stellar.musicplayer.data.MusicRepository
 import com.stellar.musicplayer.data.SettingsStore
 import com.stellar.musicplayer.data.Song
+import com.stellar.musicplayer.data.TasteStore
 import com.stellar.musicplayer.data.TrackInfoReader
 import com.stellar.musicplayer.data.TrackTechInfo
 import com.stellar.musicplayer.data.formatDuration
-import com.stellar.musicplayer.ui.Pane
+import com.stellar.musicplayer.playback.OutputInfo
 import com.stellar.musicplayer.ui.PlayerViewModel
 import com.stellar.musicplayer.ui.components.AddToPlaylistDialog
 import com.stellar.musicplayer.ui.components.Artwork
 import com.stellar.musicplayer.ui.components.HiResBadge
-import com.stellar.musicplayer.ui.components.rememberArtworkBitmap
-import com.stellar.musicplayer.ui.theme.LocalStellarPalette
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import com.stellar.musicplayer.ui.components.musicBackground
+import com.stellar.musicplayer.ui.components.rememberCoverTint
+import com.stellar.musicplayer.ui.lyrics.LyricsEditorDialog
+import com.stellar.musicplayer.ui.tags.TagEditorDialog
 import kotlin.math.abs
 import kotlin.math.max
 
 /**
- * Pantalla central de reproducción.
- * Navegación en cruz tipo Walkman: ↑ Biblioteca · ↓ Sonido · ← Cola · → Favoritos.
+ * Pantalla de reproducción (se abre desde el mini reproductor).
+ * Deslizar abajo = cerrar · deslizar a los lados = canción siguiente/anterior.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun PlayerScreen(
     vm: PlayerViewModel,
-    onNavigate: (Pane) -> Unit,
-    onOpenSettings: () -> Unit,
+    onClose: () -> Unit,
+    onOpenQueue: () -> Unit,
 ) {
     val state by vm.state.collectAsState()
     val settings by SettingsStore.state.collectAsState()
-    val palette = LocalStellarPalette.current
+    val taste by TasteStore.prefsFlow.collectAsState()
+    val context = LocalContext.current
     val scheme = MaterialTheme.colorScheme
     val song = state.song
-    val navigate by rememberUpdatedState(onNavigate)
-
-    // Color de fondo tomado de la portada
-    val art = rememberArtworkBitmap(song, 768)
-    val tint by produceState<Color?>(null, art, palette.isDark) {
-        value = art?.let { bmp ->
-            withContext(Dispatchers.Default) {
-                val p = Palette.from(bmp).maximumColorCount(16).generate()
-                val sw = if (palette.isDark) p.darkVibrantSwatch ?: p.darkMutedSwatch ?: p.dominantSwatch
-                else p.lightVibrantSwatch ?: p.lightMutedSwatch ?: p.dominantSwatch
-                sw?.rgb?.let { Color(it) }
-            }
-        }
-    }
-    val topColor by animateColorAsState(
-        targetValue = if (settings.coverTint && tint != null) tint!! else scheme.background,
-        animationSpec = tween(700),
-        label = "tint",
-    )
+    val tint = rememberCoverTint(song)
+    val close by rememberUpdatedState(onClose)
+    val next by rememberUpdatedState(vm::next)
+    val prev by rememberUpdatedState(vm::previous)
 
     var showLyrics by rememberSaveable { mutableStateOf(false) }
     var playlistDialog by remember { mutableStateOf(false) }
+    var lyricsEditor by remember { mutableStateOf(false) }
+    var tagEditor by remember { mutableStateOf(false) }
+    var menu by remember { mutableStateOf(false) }
+    var lyricsReload by remember { mutableIntStateOf(0) }
 
     Box(
         Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(0f to topColor, 0.8f to scheme.background))
+            .musicBackground(tint)
             .pointerInput(Unit) {
                 var total = Offset.Zero
                 detectDragGestures(
                     onDragStart = { total = Offset.Zero },
                     onDragEnd = {
-                        val t = 72.dp.toPx()
+                        val t = 80.dp.toPx()
                         if (abs(total.x) > abs(total.y)) {
-                            if (total.x < -t) navigate(Pane.QUEUE) else if (total.x > t) navigate(Pane.FAVORITES)
-                        } else {
-                            if (total.y < -t) navigate(Pane.LIBRARY) else if (total.y > t) navigate(Pane.SOUND)
-                        }
+                            if (total.x < -t) next() else if (total.x > t) prev()
+                        } else if (total.y > t) close()
                     },
                 ) { change, drag ->
                     change.consume()
@@ -181,55 +166,88 @@ fun PlayerScreen(
         ) {
             // Barra superior
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { onNavigate(Pane.LIBRARY) }) { Icon(Icons.Rounded.LibraryMusic, "Biblioteca") }
-                IconButton(onClick = { onNavigate(Pane.SOUND) }) { Icon(Icons.Rounded.Equalizer, "Sonido") }
-                Spacer(Modifier.weight(1f))
-                IconButton(onClick = { onNavigate(Pane.FAVORITES) }) { Icon(Icons.Rounded.Favorite, "Favoritos") }
-                IconButton(onClick = { onNavigate(Pane.QUEUE) }) { Icon(Icons.AutoMirrored.Rounded.QueueMusic, "Cola") }
-                IconButton(onClick = onOpenSettings) { Icon(Icons.Rounded.Settings, "Ajustes") }
+                IconButton(onClick = onClose) { Icon(Icons.Rounded.KeyboardArrowDown, "Cerrar", modifier = Modifier.size(32.dp)) }
+                Text(
+                    "Reproduciendo",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = scheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(1f),
+                )
+                IconButton(onClick = onOpenQueue) { Icon(Icons.AutoMirrored.Rounded.QueueMusic, "Cola") }
+                Box {
+                    IconButton(onClick = { menu = true }, enabled = song != null) { Icon(Icons.Rounded.MoreVert, "Más") }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        DropdownMenuItem(
+                            text = { Text("Agregar o editar letra") },
+                            leadingIcon = { Icon(Icons.Rounded.Lyrics, null) },
+                            onClick = { menu = false; lyricsEditor = true },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Editar etiquetas y portada") },
+                            leadingIcon = { Icon(Icons.Rounded.Edit, null) },
+                            onClick = { menu = false; tagEditor = true },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Añadir a playlist") },
+                            leadingIcon = { Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, null) },
+                            onClick = { menu = false; playlistDialog = true },
+                        )
+                    }
+                }
             }
 
             if (song == null) {
-                EmptyPlayer(
-                    onLibrary = { onNavigate(Pane.LIBRARY) },
-                    onShuffleAll = { vm.playSongs(MusicRepository.library.value.songs, shuffle = true) },
-                    modifier = Modifier.weight(1f),
-                )
-                SwipeHints()
+                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Text("Nada sonando todavía", color = scheme.onSurfaceVariant)
+                }
                 return@Column
             }
 
             if (settings.showTechInfo) TechInfoRow(song)
+            if (settings.hifiMode) HifiRow()
 
-            // Portada o letra
+            // Portada / vinilo / letra
             Box(
                 Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .padding(vertical = 12.dp),
+                    .padding(vertical = 10.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 AnimatedContent(showLyrics, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "lyrics") { lyricsOn ->
                     if (lyricsOn) {
-                        LyricsView(song, state.positionMs, onSeek = vm::seekTo)
+                        LyricsView(
+                            song, state.positionMs, lyricsReload,
+                            onSeek = vm::seekTo,
+                            onAdd = { lyricsEditor = true },
+                        )
                     } else {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Artwork(
-                                song,
-                                Modifier
-                                    .fillMaxWidth()
-                                    .aspectRatio(1f)
-                                    .shadow(24.dp, RoundedCornerShape(12.dp))
-                                    .clickable { showLyrics = true },
-                                sizePx = 1024,
-                                corner = 12.dp,
-                            )
+                            if (settings.coverStyle == "vinyl") {
+                                VinylDisc(
+                                    song, state.isPlaying, tint,
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clickable { showLyrics = true },
+                                )
+                            } else {
+                                Artwork(
+                                    song,
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .aspectRatio(1f)
+                                        .shadow(24.dp, RoundedCornerShape(12.dp))
+                                        .clickable { showLyrics = true },
+                                    sizePx = 1024,
+                                    corner = 12.dp,
+                                )
+                            }
                         }
                     }
                 }
             }
 
-            // Título y artista
             Text(
                 song.title,
                 style = MaterialTheme.typography.headlineSmall,
@@ -245,15 +263,17 @@ fun PlayerScreen(
                 overflow = TextOverflow.Ellipsis,
             )
 
-            // Acciones secundarias
+            // Gatos para los Daily Mix, favorito y letra
             val fav = song.path in settings.favorites
+            val pref = taste[song.path] ?: TasteStore.NORMAL
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "${state.queueIndex + 1} / ${state.queueSize}",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = scheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.weight(1f))
+                CatButton("😾", active = pref <= TasteStore.LESS, double = pref == TasteStore.NEVER) {
+                    when (TasteStore.angry(song)) {
+                        TasteStore.LESS -> Toast.makeText(context, "😾 Saldrá menos en tus mixes", Toast.LENGTH_SHORT).show()
+                        TasteStore.NEVER -> Toast.makeText(context, "😾😾 Ya no saldrá en tus mixes", Toast.LENGTH_SHORT).show()
+                        else -> Toast.makeText(context, "Preferencia normal", Toast.LENGTH_SHORT).show()
+                    }
+                }
                 IconButton(onClick = { SettingsStore.toggleFavorite(song) }) {
                     Icon(
                         if (fav) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
@@ -261,18 +281,24 @@ fun PlayerScreen(
                         tint = if (fav) scheme.primary else scheme.onSurfaceVariant,
                     )
                 }
+                CatButton("😺", active = pref == TasteStore.MORE) {
+                    if (TasteStore.happy(song) == TasteStore.MORE) {
+                        Toast.makeText(context, "😺 Saldrá más seguido en tus mixes", Toast.LENGTH_SHORT).show()
+                    }
+                }
+                Spacer(Modifier.weight(1f))
+                Text(
+                    "${state.queueIndex + 1}/${state.queueSize}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = scheme.onSurfaceVariant,
+                )
                 IconButton(onClick = { showLyrics = !showLyrics }) {
                     Icon(Icons.Rounded.Lyrics, "Letra", tint = if (showLyrics) scheme.primary else scheme.onSurfaceVariant)
                 }
-                IconButton(onClick = { playlistDialog = true }) {
-                    Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, "Añadir a playlist", tint = scheme.onSurfaceVariant)
-                }
             }
 
-            // Barra de progreso
             SeekBar(state.positionMs, state.durationMs, onSeek = vm::seekTo)
 
-            // Controles
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -308,11 +334,50 @@ fun PlayerScreen(
                     )
                 }
             }
-            SwipeHints()
+            Text(
+                "↓ cerrar · ← → cambiar canción",
+                style = MaterialTheme.typography.labelSmall,
+                color = scheme.onSurfaceVariant.copy(alpha = 0.6f),
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 8.dp),
+            )
         }
     }
 
-    if (playlistDialog && song != null) AddToPlaylistDialog(listOf(song)) { playlistDialog = false }
+    if (song != null) {
+        if (playlistDialog) AddToPlaylistDialog(listOf(song)) { playlistDialog = false }
+        if (lyricsEditor) {
+            LyricsEditorDialog(
+                song = song,
+                vm = vm,
+                onDismiss = { lyricsEditor = false },
+                onSaved = {
+                    lyricsEditor = false
+                    lyricsReload++
+                    showLyrics = true
+                },
+            )
+        }
+        if (tagEditor) TagEditorDialog(song) { tagEditor = false }
+    }
+}
+
+/** Botón con emoji de gato (😺 más / 😾 menos en los Daily Mix). */
+@Composable
+private fun CatButton(emoji: String, active: Boolean, double: Boolean = false, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Box(
+        Modifier
+            .size(44.dp)
+            .clip(CircleShape)
+            .background(if (active) scheme.primary.copy(alpha = 0.25f) else Color.Transparent)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(if (double) "$emoji$emoji" else emoji, fontSize = if (double) 14.sp else 22.sp)
+    }
 }
 
 @Composable
@@ -322,7 +387,7 @@ private fun TechInfoRow(song: Song) {
     Row(
         Modifier
             .fillMaxWidth()
-            .height(28.dp),
+            .height(26.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         info?.let { i ->
@@ -336,6 +401,28 @@ private fun TechInfoRow(song: Song) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+/** Indicador del modo Hi-Fi: cómo sale el audio realmente. */
+@Composable
+private fun HifiRow() {
+    val out by OutputInfo.state.collectAsState()
+    Column(Modifier.fillMaxWidth()) {
+        Text(
+            "Hi-Fi · Salida: ${out.label().ifEmpty { "esperando audio…" }}",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.primary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        out.bitPerfect?.let {
+            Text(
+                (if (out.bitPerfectActive) "✓ " else "• ") + it,
+                style = MaterialTheme.typography.labelSmall,
+                color = if (out.bitPerfectActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
@@ -368,79 +455,31 @@ private fun SeekBar(positionMs: Long, durationMs: Long, onSeek: (Long) -> Unit) 
     }
 }
 
+/** Letra sincronizada (.lrc): resalta la línea actual; tocar una línea salta a ese momento. */
 @Composable
-private fun SwipeHints() {
-    Text(
-        "↑ Biblioteca   ↓ Sonido   ← Cola   → Favoritos",
-        style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-        textAlign = TextAlign.Center,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(bottom = 8.dp, top = 4.dp),
-    )
-}
-
-@Composable
-private fun EmptyPlayer(onLibrary: () -> Unit, onShuffleAll: () -> Unit, modifier: Modifier = Modifier) {
-    Column(
-        modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Image(
-            painterResource(R.drawable.stellar_vinyl_cat),
-            contentDescription = null,
-            modifier = Modifier
-                .fillMaxWidth(0.7f)
-                .aspectRatio(1f)
-                .clip(RoundedCornerShape(28.dp)),
-        )
-        Spacer(Modifier.height(24.dp))
-        Text("Nada sonando todavía", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        Text(
-            "Desliza hacia arriba para abrir tu biblioteca",
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(20.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedButton(onClick = onLibrary) { Text("Biblioteca") }
-            Button(onClick = onShuffleAll) {
-                Icon(Icons.Rounded.Shuffle, null)
-                Spacer(Modifier.width(6.dp))
-                Text("Todo aleatorio")
-            }
-        }
-    }
-}
-
-/** Letra sincronizada (.lrc): resalta la línea actual y permite tocar una línea para saltar. */
-@Composable
-private fun LyricsView(song: Song, positionMs: Long, onSeek: (Long) -> Unit) {
+private fun LyricsView(song: Song, positionMs: Long, reloadKey: Int, onSeek: (Long) -> Unit, onAdd: () -> Unit) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var canRead by remember { mutableStateOf(LyricsLoader.canReadFiles()) }
-    var reloadKey by remember { mutableIntStateOf(0) }
+    var permKey by remember { mutableIntStateOf(0) }
 
-    // Al volver de Ajustes de Android, revisar otra vez el permiso
     LaunchedEffect(lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             val now = LyricsLoader.canReadFiles()
             if (now != canRead) {
                 canRead = now
-                reloadKey++
+                permKey++
             }
         }
     }
 
-    val lyrics by produceState<Lyrics?>(null, song.id, reloadKey) { value = LyricsLoader.load(song) }
+    val lyrics by produceState<Lyrics?>(null, song.id, reloadKey, permKey) { value = LyricsLoader.load(song) }
     val scheme = MaterialTheme.colorScheme
 
     when {
         !canRead -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
-                "Para leer letras .lrc junto a tus canciones, Stellar necesita acceso a los archivos.",
+                "Para leer y guardar letras .lrc junto a tus canciones, Stellar necesita acceso a los archivos.",
                 textAlign = TextAlign.Center,
                 color = scheme.onSurfaceVariant,
             )
@@ -456,13 +495,13 @@ private fun LyricsView(song: Song, positionMs: Long, onSeek: (Long) -> Unit) {
         }
 
         lyrics == null -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(Icons.Rounded.Star, null, tint = scheme.primary)
-            Spacer(Modifier.height(8.dp))
             Text(
-                "No hay letra para esta canción.\nColoca un archivo .lrc con el mismo nombre junto al audio.",
+                "Esta canción no tiene letra.",
                 textAlign = TextAlign.Center,
                 color = scheme.onSurfaceVariant,
             )
+            Spacer(Modifier.height(12.dp))
+            OutlinedButton(onClick = onAdd) { Text("Agregar letra") }
         }
 
         else -> {
@@ -493,6 +532,9 @@ private fun LyricsView(song: Song, positionMs: Long, onSeek: (Long) -> Unit) {
                             .clickable(enabled = l.synced && line.timeMs >= 0) { onSeek(line.timeMs) }
                             .padding(vertical = 6.dp),
                     )
+                }
+                item {
+                    OutlinedButton(onClick = onAdd, modifier = Modifier.padding(top = 16.dp)) { Text("Editar letra") }
                 }
             }
         }

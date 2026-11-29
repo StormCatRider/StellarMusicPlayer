@@ -4,6 +4,8 @@ import android.app.Application
 import com.stellar.musicplayer.data.MusicRepository
 import com.stellar.musicplayer.data.PlaylistStore
 import com.stellar.musicplayer.data.SettingsStore
+import com.stellar.musicplayer.data.StatsDb
+import com.stellar.musicplayer.data.TasteStore
 
 class StellarApp : Application() {
     override fun onCreate() {
@@ -11,5 +13,7 @@ class StellarApp : Application() {
         SettingsStore.init(this)
         PlaylistStore.init(this)
         MusicRepository.init(this)
+        StatsDb.init(this)
+        TasteStore.init(this)
     }
 }

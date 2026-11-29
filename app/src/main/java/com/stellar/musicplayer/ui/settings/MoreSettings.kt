@@ -1,0 +1,324 @@
+package com.stellar.musicplayer.ui.settings
+
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.stellar.musicplayer.data.MusicRepository
+import com.stellar.musicplayer.data.SettingsStore
+import com.stellar.musicplayer.data.folderDisplayName
+import com.stellar.musicplayer.playback.OutputInfo
+import com.stellar.musicplayer.ui.components.SelectableChip
+import kotlinx.coroutines.launch
+
+/** Apariencia: portada cuadrada o vinilo, fondo animado y sus colores. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun AppearanceSettings() {
+    val s by SettingsStore.state.collectAsState()
+    Text("Estilo de portada", style = MaterialTheme.typography.labelLarge)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 6.dp)) {
+        SelectableChip("Cuadrada", s.coverStyle == "square") { SettingsStore.update { it.copy(coverStyle = "square") } }
+        SelectableChip("Vinilo girando", s.coverStyle == "vinyl") { SettingsStore.update { it.copy(coverStyle = "vinyl") } }
+    }
+    Spacer(Modifier.height(8.dp))
+    SwitchRow(
+        "Fondo animado con la música",
+        "El fondo pulsa con el beat y el volumen (Inicio, reproductor y mini reproductor)",
+        s.animatedBg,
+    ) { v -> SettingsStore.update { it.copy(animatedBg = v) } }
+    if (s.animatedBg) {
+        if (s.hifiMode) {
+            Text(
+                "En modo Hi-Fi el fondo animado se pausa para no tocar el audio.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+        Text("Colores", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 6.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SelectableChip("Según tonos 🎵", s.animatedColorMode == "tones") { SettingsStore.update { it.copy(animatedColorMode = "tones") } }
+            SelectableChip("Color de portada", s.animatedColorMode == "cover") { SettingsStore.update { it.copy(animatedColorMode = "cover") } }
+            SelectableChip("Color del tema", s.animatedColorMode == "theme") { SettingsStore.update { it.copy(animatedColorMode = "theme") } }
+        }
+        if (s.animatedColorMode == "tones") {
+            Text(
+                "Graves = cálido · medios = color de portada · agudos = frío",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        SwitchRow("Iluminar todo el fondo", null, s.glowFill) { v -> SettingsStore.update { it.copy(glowFill = v) } }
+        SwitchRow("Iluminar los bordes", null, s.glowEdges) { v -> SettingsStore.update { it.copy(glowEdges = v) } }
+        Text("Intensidad: ${(s.glowIntensity * 100).toInt()}%", style = MaterialTheme.typography.labelLarge)
+        Slider(
+            value = s.glowIntensity,
+            onValueChange = { v -> SettingsStore.update { it.copy(glowIntensity = v) } },
+            valueRange = 0.2f..1f,
+        )
+    }
+}
+
+/** Hi-Fi: ruta pura + bit-perfect por DAC USB + indicador de salida real. */
+@Composable
+fun HifiSettings() {
+    val s by SettingsStore.state.collectAsState()
+    val out by OutputInfo.state.collectAsState()
+    SwitchRow(
+        "Modo Hi-Fi",
+        "Sin ecualizador, fundido ni normalización. Salida en alta resolución y bit-perfect con DAC USB (Android 14+)",
+        s.hifiMode,
+    ) { v -> SettingsStore.update { it.copy(hifiMode = v) } }
+    Text(
+        "Salida actual: ${out.label().ifEmpty { "reproduce algo para verla" }}",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.primary,
+    )
+    out.bitPerfect?.let {
+        Text(
+            (if (out.bitPerfectActive) "✓ " else "• ") + it,
+            style = MaterialTheme.typography.bodySmall,
+            color = if (out.bitPerfectActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/** Normalización de volumen con ReplayGain. */
+@Composable
+fun VolumeSettings() {
+    val s by SettingsStore.state.collectAsState()
+    SwitchRow(
+        "Normalizar volumen (ReplayGain)",
+        "Todas las canciones suenan parecido de fuerte. Usa las etiquetas ReplayGain de tus archivos",
+        s.normalization,
+    ) { v -> SettingsStore.update { it.copy(normalization = v) } }
+    if (s.normalization) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SelectableChip("Por canción", !s.normalizationAlbum) { SettingsStore.update { it.copy(normalizationAlbum = false) } }
+            SelectableChip("Por álbum", s.normalizationAlbum) { SettingsStore.update { it.copy(normalizationAlbum = true) } }
+        }
+        Text(
+            "Las canciones sin etiquetas ReplayGain se reproducen sin cambios.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/** Modo coche: elegir los Bluetooth del auto. */
+@Composable
+fun CarSettings() {
+    val s by SettingsStore.state.collectAsState()
+    val context = LocalContext.current
+    var picking by remember { mutableStateOf(false) }
+    Text(
+        "Al conectar el Bluetooth de tu coche, Stellar entra en modo coche (botones gigantes y pantalla siempre encendida).",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    s.carDevices.forEach { name ->
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("🚗 $name", modifier = Modifier.weight(1f))
+            IconButton(onClick = { SettingsStore.update { it.copy(carDevices = it.carDevices - name) } }) {
+                Icon(Icons.Rounded.Close, "Quitar")
+            }
+        }
+    }
+    OutlinedButton(onClick = { picking = true }, modifier = Modifier.padding(top = 6.dp)) {
+        Text("Agregar el Bluetooth conectado ahora")
+    }
+    if (picking) {
+        val connected = remember {
+            context.getSystemService(AudioManager::class.java)
+                .getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+                .filter { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP }
+                .mapNotNull { it.productName?.toString()?.takeIf { n -> n.isNotBlank() } }
+                .distinct()
+        }
+        AlertDialog(
+            onDismissRequest = { picking = false },
+            title = { Text("Bluetooth conectado") },
+            text = {
+                if (connected.isEmpty()) {
+                    Text("Conecta el teléfono al Bluetooth de tu coche y vuelve a intentarlo.")
+                } else {
+                    Column {
+                        connected.forEach { name ->
+                            Text(
+                                name,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        SettingsStore.update { it.copy(carDevices = it.carDevices + name) }
+                                        picking = false
+                                    }
+                                    .padding(vertical = 12.dp),
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { picking = false }) { Text("Cerrar") } },
+        )
+    }
+}
+
+@Composable
+fun SwitchRow(title: String, subtitle: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable { onChange(!checked) }
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title)
+            if (subtitle != null) {
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        Switch(checked = checked, onCheckedChange = onChange)
+    }
+}
+
+/**
+ * Elegir qué carpetas usa Stellar. Desmarcar una carpeta oculta su música
+ * y la de todas sus subcarpetas.
+ */
+@Composable
+fun FolderPickerDialog(onDismiss: () -> Unit) {
+    val s by SettingsStore.state.collectAsState()
+    val scope = rememberCoroutineScope()
+    val music = remember { MusicRepository.allMusicFolders() }
+
+    // Árbol: carpetas con música + sus carpetas padre (desde la raíz común)
+    val rows = remember(music) {
+        val counts = HashMap<String, Int>()
+        val all = sortedSetOf<String>()
+        val root = commonRoot(music.map { it.first })
+        for ((dir, n) in music) {
+            var d = dir
+            while (d.length >= root.length && d.isNotEmpty()) {
+                all += d
+                counts[d] = (counts[d] ?: 0) + n
+                if (d == root) break
+                d = d.substringBeforeLast('/', "")
+            }
+        }
+        all.toList().sortedBy { it.lowercase() }.map { path ->
+            val depth = path.removePrefix(root).count { it == '/' }
+            Triple(path, depth, counts[path] ?: 0)
+        }
+    }
+
+    fun isExcluded(path: String) = path in s.excludedFolders
+    fun ancestorExcluded(path: String) = s.excludedFolders.any { ex -> path != ex && path.startsWith("$ex/") }
+
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+                .systemBarsPadding()
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(4.dp)) {
+                IconButton(onClick = onDismiss) { Icon(Icons.Rounded.Close, "Cerrar") }
+                Column(Modifier.weight(1f)) {
+                    Text("Carpetas de música", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text(
+                        "Desmarca las que no quieras (WhatsApp, grabaciones…)",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            LazyColumn(Modifier.weight(1f)) {
+                items(rows, key = { it.first }) { (path, depth, count) ->
+                    val blocked = ancestorExcluded(path)
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clickable(enabled = !blocked) {
+                                SettingsStore.update {
+                                    val ex = it.excludedFolders.toMutableSet()
+                                    if (!ex.add(path)) ex.remove(path)
+                                    // Quitar exclusiones de subcarpetas que ya quedan cubiertas
+                                    it.copy(excludedFolders = ex.filterNot { e -> e != path && e.startsWith("$path/") && path in ex }.toSet())
+                                }
+                                scope.launch { MusicRepository.applyFolderFilter() }
+                            }
+                            .padding(start = (12 + depth * 18).dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(checked = !isExcluded(path) && !blocked, onCheckedChange = null, enabled = !blocked)
+                        Icon(Icons.Rounded.Folder, null, tint = MaterialTheme.colorScheme.primary)
+                        Spacer(Modifier.width(8.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(folderDisplayName(path), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                "$count canciones",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun commonRoot(paths: List<String>): String {
+    if (paths.isEmpty()) return ""
+    val parts = paths.map { it.split('/') }
+    var n = parts.first().size
+    for (p in parts) {
+        var i = 0
+        while (i < n && i < p.size && p[i] == parts.first()[i]) i++
+        n = i
+    }
+    return parts.first().take(n).joinToString("/")
+}

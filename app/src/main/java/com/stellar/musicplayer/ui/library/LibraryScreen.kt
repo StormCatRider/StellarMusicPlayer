@@ -79,6 +79,8 @@ import com.stellar.musicplayer.ui.components.MiniPlayer
 import com.stellar.musicplayer.ui.components.PlayShuffleRow
 import com.stellar.musicplayer.ui.components.ScreenHeader
 import com.stellar.musicplayer.ui.components.SongRow
+import com.stellar.musicplayer.ui.components.rememberEdgeSwipe
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import kotlinx.coroutines.launch
 
 private sealed interface LibDest {
@@ -92,7 +94,7 @@ private sealed interface LibDest {
 private val tabs = listOf("Canciones", "Álbumes", "Artistas", "Géneros", "Carpetas", "Playlists")
 
 @Composable
-fun LibraryScreen(vm: PlayerViewModel, onBack: () -> Unit) {
+fun LibraryScreen(vm: PlayerViewModel, onBack: () -> Unit, onOpenPlayer: () -> Unit = onBack) {
     val lib by MusicRepository.library.collectAsState()
     val playerState by vm.state.collectAsState()
     val stack = remember { mutableStateListOf<LibDest>() }
@@ -103,9 +105,15 @@ fun LibraryScreen(vm: PlayerViewModel, onBack: () -> Unit) {
 
     BackHandler(enabled = stack.isNotEmpty()) { stack.removeAt(stack.lastIndex) }
 
+    // Bajar el dedo estando hasta arriba = regresar (como el Walkman)
+    val edgeSwipe = rememberEdgeSwipe(onPullDownAtTop = {
+        if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex) else onBack()
+    })
+
     Column(
         Modifier
             .fillMaxSize()
+            .nestedScroll(edgeSwipe)
             .systemBarsPadding()
     ) {
         val dest = stack.lastOrNull()
@@ -187,7 +195,7 @@ fun LibraryScreen(vm: PlayerViewModel, onBack: () -> Unit) {
                 }
             }
         }
-        MiniPlayer(vm, onOpen = onBack)
+        MiniPlayer(vm, onOpen = onOpenPlayer)
     }
 }
 

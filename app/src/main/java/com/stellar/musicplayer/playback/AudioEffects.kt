@@ -2,6 +2,7 @@ package com.stellar.musicplayer.playback
 
 import android.media.audiofx.BassBoost
 import android.media.audiofx.Equalizer
+import android.media.audiofx.LoudnessEnhancer
 import com.stellar.musicplayer.data.Settings
 import com.stellar.musicplayer.data.SettingsStore
 import kotlinx.coroutines.CoroutineScope
@@ -29,6 +30,8 @@ data class EqInfo(
 object AudioEffects {
     private var eq: Equalizer? = null
     private var bass: BassBoost? = null
+    private var loudness: LoudnessEnhancer? = null
+    private var loudnessGainMb = 0
     private var job: Job? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
@@ -51,6 +54,7 @@ object AudioEffects {
         release()
         eq = runCatching { Equalizer(0, audioSessionId) }.getOrNull()
         bass = runCatching { BassBoost(0, audioSessionId) }.getOrNull()
+        loudness = runCatching { LoudnessEnhancer(audioSessionId) }.getOrNull()
         val e = eq
         _info.value = if (e == null) null else runCatching {
             val n = e.numberOfBands.toInt()
@@ -66,11 +70,25 @@ object AudioEffects {
         job = scope.launch { SettingsStore.state.collect { apply(it) } }
     }
 
+    /** Ganancia positiva de ReplayGain (la negativa se aplica bajando el volumen). */
+    fun setLoudnessGain(mB: Int) {
+        loudnessGainMb = mB.coerceIn(0, 600)
+        apply(SettingsStore.state.value)
+    }
+
     private fun apply(s: Settings) {
+        val pure = s.hifiMode // Hi-Fi: ruta de audio pura, sin efectos
+        runCatching {
+            loudness?.let { l ->
+                val on = !pure && loudnessGainMb > 0
+                if (on) l.setTargetGain(loudnessGainMb)
+                l.enabled = on
+            }
+        }
         runCatching {
             eq?.let { e ->
-                e.enabled = s.eqEnabled
-                if (s.eqEnabled) {
+                e.enabled = s.eqEnabled && !pure
+                if (s.eqEnabled && !pure) {
                     val range = e.bandLevelRange
                     s.eqBands.forEachIndexed { i, level ->
                         if (i < e.numberOfBands) {
@@ -82,7 +100,7 @@ object AudioEffects {
         }
         runCatching {
             bass?.let { b ->
-                val on = s.eqEnabled && s.bassBoost > 0 && b.strengthSupported
+                val on = s.eqEnabled && !pure && s.bassBoost > 0 && b.strengthSupported
                 b.enabled = on
                 if (on) b.setStrength(s.bassBoost.coerceIn(0, 1000).toShort())
             }
@@ -111,7 +129,9 @@ object AudioEffects {
         job = null
         runCatching { eq?.release() }
         runCatching { bass?.release() }
+        runCatching { loudness?.release() }
         eq = null
         bass = null
+        loudness = null
     }
 }

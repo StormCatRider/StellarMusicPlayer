@@ -106,6 +106,9 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Posición exacta (para sincronizar letras). */
+    fun currentPositionMs(): Long = controller?.currentPosition ?: _state.value.positionMs
+
     fun next() { controller?.seekToNextMediaItem() }
     fun previous() { controller?.seekToPrevious() }
 

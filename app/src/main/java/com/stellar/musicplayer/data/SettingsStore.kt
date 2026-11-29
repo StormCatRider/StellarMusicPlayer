@@ -29,6 +29,26 @@ data class Settings(
     val bassBoost: Int = 0,
     val minDurationSec: Int = 30,
     val favorites: Set<String> = emptySet(),
+    /** Carpetas excluidas de la biblioteca (incluye sus subcarpetas). */
+    val excludedFolders: Set<String> = emptySet(),
+    /** Modo Hi-Fi: ruta pura + bit-perfect por USB DAC. */
+    val hifiMode: Boolean = false,
+    /** Normalización de volumen (ReplayGain). */
+    val normalization: Boolean = false,
+    val normalizationAlbum: Boolean = false,
+    /** "square" o "vinyl" */
+    val coverStyle: String = "square",
+    /** Fondo animado con la música. */
+    val animatedBg: Boolean = false,
+    /** "tones" (graves/medios/agudos), "cover" o "theme" */
+    val animatedColorMode: String = "tones",
+    val glowFill: Boolean = true,
+    val glowEdges: Boolean = true,
+    val glowIntensity: Float = 0.8f,
+    /** Nombres de los Bluetooth del coche. */
+    val carDevices: Set<String> = emptySet(),
+    /** Mostrar Stellar sobre la pantalla de bloqueo si estaba abierto. */
+    val showOnLockScreen: Boolean = false,
 )
 
 data class PlaybackSnapshot(
@@ -85,6 +105,18 @@ object SettingsStore {
             bassBoost = prefs.getInt("bassBoost", d.bassBoost),
             minDurationSec = prefs.getInt("minDurationSec", d.minDurationSec),
             favorites = prefs.getStringSet("favorites", emptySet())!!.toSet(),
+            excludedFolders = prefs.getStringSet("excludedFolders", emptySet())!!.toSet(),
+            hifiMode = prefs.getBoolean("hifiMode", d.hifiMode),
+            normalization = prefs.getBoolean("normalization", d.normalization),
+            normalizationAlbum = prefs.getBoolean("normalizationAlbum", d.normalizationAlbum),
+            coverStyle = prefs.getString("coverStyle", d.coverStyle) ?: d.coverStyle,
+            animatedBg = prefs.getBoolean("animatedBg", d.animatedBg),
+            animatedColorMode = prefs.getString("animatedColorMode", d.animatedColorMode) ?: d.animatedColorMode,
+            glowFill = prefs.getBoolean("glowFill", d.glowFill),
+            glowEdges = prefs.getBoolean("glowEdges", d.glowEdges),
+            glowIntensity = prefs.getFloat("glowIntensity", d.glowIntensity),
+            carDevices = prefs.getStringSet("carDevices", emptySet())!!.toSet(),
+            showOnLockScreen = prefs.getBoolean("showOnLockScreen", d.showOnLockScreen),
         )
     }
 
@@ -103,6 +135,18 @@ object SettingsStore {
             .putInt("bassBoost", s.bassBoost)
             .putInt("minDurationSec", s.minDurationSec)
             .putStringSet("favorites", HashSet(s.favorites))
+            .putStringSet("excludedFolders", HashSet(s.excludedFolders))
+            .putBoolean("hifiMode", s.hifiMode)
+            .putBoolean("normalization", s.normalization)
+            .putBoolean("normalizationAlbum", s.normalizationAlbum)
+            .putString("coverStyle", s.coverStyle)
+            .putBoolean("animatedBg", s.animatedBg)
+            .putString("animatedColorMode", s.animatedColorMode)
+            .putBoolean("glowFill", s.glowFill)
+            .putBoolean("glowEdges", s.glowEdges)
+            .putFloat("glowIntensity", s.glowIntensity)
+            .putStringSet("carDevices", HashSet(s.carDevices))
+            .putBoolean("showOnLockScreen", s.showOnLockScreen)
             .apply()
     }
 

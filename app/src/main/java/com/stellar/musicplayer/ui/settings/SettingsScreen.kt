@@ -81,6 +81,7 @@ fun SettingsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var editing by remember { mutableStateOf<StellarPalette?>(null) }
+    var pickFolders by remember { mutableStateOf(false) }
     var canReadFiles by remember { mutableStateOf(LyricsLoader.canReadFiles()) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle) {
@@ -160,11 +161,28 @@ fun SettingsScreen(onBack: () -> Unit) {
                     "Cable, USB o Bluetooth (con la app abierta o en segundo plano)",
                     settings.resumeOnHeadphones,
                 ) { v -> SettingsStore.update { it.copy(resumeOnHeadphones = v) } }
+                ToggleRow(
+                    "Mostrar Stellar sobre la pantalla de bloqueo",
+                    "Si bloqueas con Stellar abierto, lo ves al prender la pantalla sin desbloquear",
+                    settings.showOnLockScreen,
+                ) { v -> SettingsStore.update { it.copy(showOnLockScreen = v) } }
             }
+
+            Group("Apariencia y fondo animado") { AppearanceSettings() }
+            Group("Hi-Fi") { HifiSettings() }
+            Group("Volumen") { VolumeSettings() }
+            Group("Modo coche") { CarSettings() }
 
             // ---------- Biblioteca ----------
             Group("Biblioteca") {
                 Text("${lib.songs.size} canciones · ${lib.albums.size} álbumes · ${lib.artists.size} artistas")
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(onClick = { pickFolders = true }) {
+                    Text(
+                        if (settings.excludedFolders.isEmpty()) "Elegir carpetas (todas incluidas)"
+                        else "Elegir carpetas (${settings.excludedFolders.size} excluidas)"
+                    )
+                }
                 Spacer(Modifier.height(8.dp))
                 Text("Ignorar audios de menos de ${settings.minDurationSec} s", style = MaterialTheme.typography.labelLarge)
                 Slider(
@@ -242,6 +260,8 @@ fun SettingsScreen(onBack: () -> Unit) {
             Spacer(Modifier.height(24.dp))
         }
     }
+
+    if (pickFolders) FolderPickerDialog { pickFolders = false }
 
     editing?.let { p ->
         ThemeEditorDialog(
