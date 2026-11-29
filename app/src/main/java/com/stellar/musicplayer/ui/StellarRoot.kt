@@ -74,6 +74,7 @@ import com.stellar.musicplayer.ui.home.MixScreen
 import com.stellar.musicplayer.ui.library.LibraryScreen
 import com.stellar.musicplayer.ui.player.PlayerScreen
 import com.stellar.musicplayer.ui.queue.QueueScreen
+import com.stellar.musicplayer.ui.search.SearchScreen
 import com.stellar.musicplayer.ui.settings.SettingsScreen
 import com.stellar.musicplayer.ui.sound.SoundScreen
 import com.stellar.musicplayer.ui.stats.StatsScreen
@@ -101,6 +102,7 @@ fun StellarRoot(vm: PlayerViewModel, carRequested: Boolean, onCarRequestHandled:
     var showStats by rememberSaveable { mutableStateOf(false) }
     var showWrapped by rememberSaveable { mutableStateOf(false) }
     var manualCar by rememberSaveable { mutableStateOf(false) }
+    var showSearch by rememberSaveable { mutableStateOf(false) }
     var openMix by remember { mutableStateOf<Mix?>(null) }
     /** Si la pantalla actual se abrió desde la canción, el gesto contrario regresa a la canción. */
     var returnToPlayer by rememberSaveable { mutableStateOf(false) }
@@ -124,6 +126,7 @@ fun StellarRoot(vm: PlayerViewModel, carRequested: Boolean, onCarRequestHandled:
 
     BackHandler(enabled = pane != Pane.HOME) { backFromPane() }
     BackHandler(enabled = openMix != null) { openMix = null }
+    BackHandler(enabled = showSearch) { showSearch = false }
     BackHandler(enabled = showPlayer) { showPlayer = false }
     BackHandler(enabled = showStats) { showStats = false }
     BackHandler(enabled = showSettings) { showSettings = false }
@@ -151,6 +154,7 @@ fun StellarRoot(vm: PlayerViewModel, carRequested: Boolean, onCarRequestHandled:
                         onOpenWrapped = { showWrapped = true },
                         onOpenCar = { manualCar = true },
                         onOpenMix = { openMix = it },
+                        onOpenSearch = { showSearch = true },
                     )
                     Pane.LIBRARY -> LibraryScreen(vm, onBack = toHome, onOpenPlayer = openPlayer)
                     Pane.SOUND -> Box(Modifier.nestedScroll(rememberEdgeSwipe(onPushUpAtBottom = toHome))) {
@@ -167,6 +171,9 @@ fun StellarRoot(vm: PlayerViewModel, carRequested: Boolean, onCarRequestHandled:
 
             Overlay(openMix != null, slideInHorizontally { it } + fadeIn(), slideOutHorizontally { it } + fadeOut()) {
                 openMix?.let { mix -> MixScreen(mix, vm, onBack = { openMix = null }, onOpenPlayer = openPlayer) }
+            }
+            Overlay(showSearch, slideInHorizontally { it } + fadeIn(), slideOutHorizontally { it } + fadeOut()) {
+                SearchScreen(vm, onBack = { showSearch = false }, onOpenPlayer = openPlayer)
             }
             Overlay(showPlayer, slideInVertically { it }, slideOutVertically { it }) {
                 PlayerScreen(

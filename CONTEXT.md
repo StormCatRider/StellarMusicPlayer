@@ -99,6 +99,7 @@
 - Duración mínima configurable, para ocultar notas de voz.
 
 ### Inicio, mixes y gustos
+- **Búsqueda (v1.7):** botón 🔍 en Inicio → `ui/search/SearchScreen.kt` (capa). Busca en canciones, álbumes y artistas, sin acentos ni mayúsculas, por todas las palabras.
 - **Inicio:**
   - Botón grande de **Aleatorio** y accesos rápidos.
   - **Daily Mix**, Escuchado recientemente y Agregados recientemente.
@@ -118,7 +119,7 @@
 ### Letras y etiquetas
 - **Letras `.lrc` sincronizadas:**
   - La línea actual se resalta; tocar una línea salta a ese momento.
-  - **Editor:** escribir o pegar, importar `.lrc` y **sincronizar tocando** "Marcar línea" (compensa 150 ms).
+  - **Editor:** escribir o pegar, importar `.lrc` y **sincronizar tocando** "Marcar línea" (compensa 150 ms). Desde v1.7 los controles de sincronizar están **arriba de la lista**, para que nunca queden ocultos.
   - Se guarda como `.lrc` junto al audio. Requiere "Acceso a todos los archivos".
 - **Editor de etiquetas y portada** dentro del archivo (jaudiotagger con `setAndroid(true)`): título, artista, álbum, artista del álbum, género, año, pista y portada.
 
@@ -276,3 +277,4 @@ app/src/main/java/com/stellar/musicplayer/
 | 1.5 | #6 | Modos de color de la portada |
 | 1.5.x | #7, #8, #9 | Arreglos: diálogos cortados ("Marcar línea"), Wrapped a la mitad, chasquido del EQ |
 | 1.6 | #10 | Widget compacto, botones de widget confiables, nombre correcto en el launcher |
+| 1.7 | #12 | Búsqueda en Inicio; controles de sincronizar letras arriba |

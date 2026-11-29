@@ -29,6 +29,7 @@ import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.Icon
@@ -89,6 +90,7 @@ fun HomeScreen(
     onOpenWrapped: () -> Unit,
     onOpenCar: () -> Unit,
     onOpenMix: (Mix) -> Unit,
+    onOpenSearch: () -> Unit = {},
 ) {
     val lib by MusicRepository.library.collectAsState()
     val player by vm.state.collectAsState()
@@ -145,6 +147,7 @@ fun HomeScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            IconButton(onClick = onOpenSearch) { Icon(Icons.Rounded.Search, "Buscar") }
             IconButton(onClick = onOpenStats) { Icon(Icons.Rounded.BarChart, "Estadísticas") }
             IconButton(onClick = onOpenCar) { Icon(Icons.Rounded.DirectionsCar, "Modo coche") }
             IconButton(onClick = onOpenSettings) { Icon(Icons.Rounded.Settings, "Ajustes") }
