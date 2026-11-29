@@ -63,6 +63,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.stellar.musicplayer.R
 import com.stellar.musicplayer.data.ArtworkLoader
 import com.stellar.musicplayer.data.LyricsLoader
@@ -82,6 +84,7 @@ fun SettingsScreen(onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     var editing by remember { mutableStateOf<StellarPalette?>(null) }
     var pickFolders by remember { mutableStateOf(false) }
+    var themesOpen by remember { mutableStateOf(false) }
     var canReadFiles by remember { mutableStateOf(LyricsLoader.canReadFiles()) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle) {
@@ -107,44 +110,39 @@ fun SettingsScreen(onBack: () -> Unit) {
         ) {
             // ---------- Temas ----------
             Group("Tema") {
-                val all = Palettes.all(settings.customThemes)
-                all.chunked(3).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(vertical = 5.dp)) {
-                        row.forEach { p ->
-                            ThemeSwatch(
-                                palette = p,
-                                selected = settings.themeId == p.id,
-                                modifier = Modifier.weight(1f),
-                                onClick = { SettingsStore.update { it.copy(themeId = p.id) } },
-                                onEdit = if (p.isCustom) ({ editing = p }) else null,
-                                onDelete = if (p.isCustom) ({
-                                    SettingsStore.update { s ->
-                                        s.copy(
-                                            customThemes = s.customThemes.filterNot { it.id == p.id },
-                                            themeId = if (s.themeId == p.id) "walkman" else s.themeId,
-                                        )
-                                    }
-                                }) else null,
+                val current = Palettes.resolve(settings.themeId, settings.customThemes)
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable { themesOpen = true }
+                        .padding(vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy((-6).dp)) {
+                        listOf(current.background, current.surfaceVariant, current.primary, current.secondary).forEach { c ->
+                            Box(
+                                Modifier
+                                    .size(26.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(c))
+                                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
                             )
                         }
-                        repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                     }
-                }
-                Spacer(Modifier.height(8.dp))
-                Button(
-                    onClick = {
-                        val base = Palettes.resolve(settings.themeId, settings.customThemes)
-                        editing = base.copy(
-                            id = "custom_${System.currentTimeMillis()}",
-                            name = "Mi tema",
-                            isCustom = true,
+                    Column(
+                        Modifier
+                            .padding(start = 14.dp)
+                            .weight(1f)
+                    ) {
+                        Text(current.name, fontWeight = FontWeight.Medium)
+                        Text(
+                            "${Palettes.all(settings.customThemes).size} temas disponibles",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Icon(Icons.Rounded.Add, null)
-                    Spacer(Modifier.width(6.dp))
-                    Text("Crear mi propio tema")
+                    }
+                    OutlinedButton(onClick = { themesOpen = true }) { Text("Cambiar") }
                 }
             }
 
@@ -262,6 +260,7 @@ fun SettingsScreen(onBack: () -> Unit) {
     }
 
     if (pickFolders) FolderPickerDialog { pickFolders = false }
+    if (themesOpen) ThemePickerDialog(onEdit = { editing = it }, onDismiss = { themesOpen = false })
 
     editing?.let { p ->
         ThemeEditorDialog(
@@ -394,6 +393,72 @@ private fun ThemeSwatch(
             if (onDelete != null) {
                 Spacer(Modifier.width(4.dp))
                 Icon(Icons.Rounded.Delete, "Borrar", modifier = Modifier.size(16.dp).clickable(onClick = onDelete))
+            }
+        }
+    }
+}
+
+/** Pantalla de temas: todos los temas + crear el tuyo. */
+@Composable
+private fun ThemePickerDialog(onEdit: (StellarPalette) -> Unit, onDismiss: () -> Unit) {
+    val settings by SettingsStore.state.collectAsState()
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+                .systemBarsPadding()
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(4.dp)) {
+                IconButton(onClick = onDismiss) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Volver") }
+                Text("Temas", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            }
+            Column(
+                Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 12.dp)
+            ) {
+                val all = Palettes.all(settings.customThemes)
+                all.chunked(3).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(vertical = 5.dp)) {
+                        row.forEach { p ->
+                            ThemeSwatch(
+                                palette = p,
+                                selected = settings.themeId == p.id,
+                                modifier = Modifier.weight(1f),
+                                onClick = { SettingsStore.update { it.copy(themeId = p.id) } },
+                                onEdit = if (p.isCustom) ({ onEdit(p) }) else null,
+                                onDelete = if (p.isCustom) ({
+                                    SettingsStore.update { s ->
+                                        s.copy(
+                                            customThemes = s.customThemes.filterNot { it.id == p.id },
+                                            themeId = if (s.themeId == p.id) "walkman" else s.themeId,
+                                        )
+                                    }
+                                }) else null,
+                            )
+                        }
+                        repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Button(
+                    onClick = {
+                        val base = Palettes.resolve(settings.themeId, settings.customThemes)
+                        onEdit(base.copy(
+                            id = "custom_${System.currentTimeMillis()}",
+                            name = "Mi tema",
+                            isCustom = true,
+                        ))
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Icon(Icons.Rounded.Add, null)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Crear mi propio tema")
+                }
+                Spacer(Modifier.height(24.dp))
             }
         }
     }
