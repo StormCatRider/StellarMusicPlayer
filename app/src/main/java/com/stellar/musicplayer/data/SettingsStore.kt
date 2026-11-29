@@ -55,6 +55,8 @@ data class Settings(
     val showOnLockScreen: Boolean = false,
     /** El icono de la app cambia según el tema. */
     val themedIcon: Boolean = true,
+    /** Cómo se elige el color de la portada: "vivid" (más vivo), "dominant" (más presente), "soft" (más suave). */
+    val coverColorMode: String = "vivid",
 )
 
 data class PlaybackSnapshot(
@@ -126,6 +128,7 @@ object SettingsStore {
             carDevices = prefs.getStringSet("carDevices", emptySet())!!.toSet(),
             showOnLockScreen = prefs.getBoolean("showOnLockScreen", d.showOnLockScreen),
             themedIcon = prefs.getBoolean("themedIcon", d.themedIcon),
+            coverColorMode = prefs.getString("coverColorMode", d.coverColorMode) ?: d.coverColorMode,
         )
     }
 
@@ -159,6 +162,7 @@ object SettingsStore {
             .putStringSet("carDevices", HashSet(s.carDevices))
             .putBoolean("showOnLockScreen", s.showOnLockScreen)
             .putBoolean("themedIcon", s.themedIcon)
+            .putString("coverColorMode", s.coverColorMode)
             .apply()
     }
 

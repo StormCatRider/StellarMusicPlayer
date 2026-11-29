@@ -8,7 +8,7 @@ import android.content.Intent
 import android.graphics.Color
 import android.widget.RemoteViews
 import androidx.core.graphics.ColorUtils
-import androidx.palette.graphics.Palette
+import com.stellar.musicplayer.data.CoverColor
 import com.stellar.musicplayer.MainActivity
 import com.stellar.musicplayer.R
 import com.stellar.musicplayer.data.ArtworkLoader
@@ -28,10 +28,7 @@ object WidgetUpdater {
     suspend fun update(context: Context, song: Song?, isPlaying: Boolean) {
         if (ids(context).isEmpty()) return
         val art = song?.let { ArtworkLoader.load(context, it, 320) }
-        val tint = art?.let { bmp ->
-            val p = Palette.from(bmp).maximumColorCount(12).generate()
-            (p.darkVibrantSwatch ?: p.darkMutedSwatch ?: p.dominantSwatch)?.rgb
-        }
+        val tint = art?.let { CoverColor.pick(it, isDark = true, mode = SettingsStore.state.value.coverColorMode) }
         push(context, song?.title, song?.artist, isPlaying, art, tint)
     }
 
