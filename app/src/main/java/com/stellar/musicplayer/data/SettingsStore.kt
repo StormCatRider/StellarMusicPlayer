@@ -45,6 +45,10 @@ data class Settings(
     val glowFill: Boolean = true,
     val glowEdges: Boolean = true,
     val glowIntensity: Float = 0.8f,
+    /** Estilos combinables: "breath" (respiración), "beat" (pulso suave en golpes), "wave" (ola de color). */
+    val glowStyles: Set<String> = setOf("breath"),
+    /** 0 = muy suave · 1 = reactivo */
+    val glowSmoothness: Float = 0.3f,
     /** Nombres de los Bluetooth del coche. */
     val carDevices: Set<String> = emptySet(),
     /** Mostrar Stellar sobre la pantalla de bloqueo si estaba abierto. */
@@ -115,6 +119,8 @@ object SettingsStore {
             glowFill = prefs.getBoolean("glowFill", d.glowFill),
             glowEdges = prefs.getBoolean("glowEdges", d.glowEdges),
             glowIntensity = prefs.getFloat("glowIntensity", d.glowIntensity),
+            glowStyles = prefs.getStringSet("glowStyles", d.glowStyles)!!.toSet().ifEmpty { d.glowStyles },
+            glowSmoothness = prefs.getFloat("glowSmoothness", d.glowSmoothness),
             carDevices = prefs.getStringSet("carDevices", emptySet())!!.toSet(),
             showOnLockScreen = prefs.getBoolean("showOnLockScreen", d.showOnLockScreen),
         )
@@ -145,6 +151,8 @@ object SettingsStore {
             .putBoolean("glowFill", s.glowFill)
             .putBoolean("glowEdges", s.glowEdges)
             .putFloat("glowIntensity", s.glowIntensity)
+            .putStringSet("glowStyles", HashSet(s.glowStyles))
+            .putFloat("glowSmoothness", s.glowSmoothness)
             .putStringSet("carDevices", HashSet(s.carDevices))
             .putBoolean("showOnLockScreen", s.showOnLockScreen)
             .apply()

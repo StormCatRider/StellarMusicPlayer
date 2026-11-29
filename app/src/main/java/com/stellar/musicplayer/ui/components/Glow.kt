@@ -20,6 +20,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
+import android.content.Context
+import kotlin.math.exp
 import androidx.palette.graphics.Palette
 import com.stellar.musicplayer.data.Settings
 import com.stellar.musicplayer.data.SettingsStore
@@ -28,38 +31,100 @@ import com.stellar.musicplayer.playback.AudioLevels
 import com.stellar.musicplayer.ui.theme.LocalStellarPalette
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlin.math.max
 
-/** Estado del pulso de audio (0..1), actualizado en cada cuadro. Leerlo en draw evita recomposiciones. */
+/**
+ * Estado del brillo (0..1), actualizado en cada cuadro. Leerlo dentro de draw evita recomposiciones.
+ * [intensity] ya combina los estilos elegidos y respeta el límite anti-parpadeo.
+ * [low]/[mid]/[high] son los tonos suavizados para el modo "según tonos".
+ */
 @Stable
 class AudioPulse {
     var low by mutableFloatStateOf(0f)
     var mid by mutableFloatStateOf(0f)
     var high by mutableFloatStateOf(0f)
-    var level by mutableFloatStateOf(0f)
-    var beat by mutableFloatStateOf(0f)
+    var intensity by mutableFloatStateOf(0f)
 }
 
 val LocalAudioPulse = staticCompositionLocalOf { AudioPulse() }
 
-/** Un solo bucle por app: lee los niveles de audio y los suaviza. */
+/** ¿El usuario activó "Quitar animaciones" en Accesibilidad de Android? */
+private fun reducedMotion(context: Context): Boolean = runCatching {
+    android.provider.Settings.Global.getFloat(
+        context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f
+    ) == 0f
+}.getOrDefault(false)
+
+/**
+ * Un solo bucle por app que convierte el audio en brillo:
+ * - Respiración: sigue el volumen promedio de ~1–3 s, sube y baja lento.
+ * - Pulso suave en golpes: los golpes de bajo encienden un poco y se apagan en ~0.5–1.5 s.
+ * - Ola de color: el brillo casi fijo; los tonos (color) fluyen lento.
+ * Anti-parpadeo: máximo 3 golpes por segundo y el brillo no puede cambiar
+ * más rápido que de 0 a 100 % en 1/3 s (guía WCAG de destellos).
+ */
 @Composable
 fun rememberAudioPulse(enabled: Boolean): AudioPulse {
     val pulse = remember { AudioPulse() }
+    val context = LocalContext.current
     LaunchedEffect(enabled) {
         if (!enabled) {
-            pulse.low = 0f; pulse.mid = 0f; pulse.high = 0f; pulse.level = 0f; pulse.beat = 0f
+            pulse.low = 0f; pulse.mid = 0f; pulse.high = 0f; pulse.intensity = 0f
             return@LaunchedEffect
         }
-        fun smooth(old: Float, new: Float) = if (new > old) old + (new - old) * 0.55f else old + (new - old) * 0.12f
+        var breath = 0f
+        var beatEnv = 0f
+        var lastBeatNanos = 0L
+        var lastFrame = 0L
+        var lastMotionCheck = 0L
+        var reduced = reducedMotion(context)
+
         while (true) {
-            withFrameNanos { }
+            val now = withFrameNanos { it }
+            val dt = if (lastFrame == 0L) 0.016f else ((now - lastFrame) / 1e9f).coerceIn(0.001f, 0.1f)
+            lastFrame = now
+            if (now - lastMotionCheck > 2_000_000_000L) {
+                reduced = reducedMotion(context)
+                lastMotionCheck = now
+            }
+
+            val s = SettingsStore.state.value
+            val styles = if (reduced) setOf("breath") else s.glowStyles.ifEmpty { setOf("breath") }
+            val smooth = if (reduced) 0f else s.glowSmoothness.coerceIn(0f, 1f)
+            fun ema(old: Float, new: Float, tau: Float) = old + (new - old) * (1f - exp(-dt / tau))
+            fun lerp(a: Float, b: Float) = a + (b - a) * smooth
+
             val f = AudioLevels.sample()
-            pulse.low = smooth(pulse.low, f?.low ?: 0f)
-            pulse.mid = smooth(pulse.mid, f?.mid ?: 0f)
-            pulse.high = smooth(pulse.high, f?.high ?: 0f)
-            pulse.level = smooth(pulse.level, f?.level ?: 0f)
-            pulse.beat = max(f?.beat ?: 0f, pulse.beat * 0.86f)
+            val level = f?.level ?: 0f
+
+            // Respiración: promedio lento del volumen
+            breath = ema(breath, level, lerp(2.8f, 0.8f))
+
+            // Pulso en golpes: máximo 3 por segundo, subida corta y bajada lenta
+            val beat = f?.beat ?: 0f
+            if (beat > 0.35f && now - lastBeatNanos > 333_000_000L) {
+                beatEnv = maxOf(beatEnv, 0.55f + 0.45f * beat)
+                lastBeatNanos = now
+            }
+            beatEnv = ema(beatEnv, 0f, lerp(1.4f, 0.45f))
+
+            // Tonos (color): más lentos en "ola de color"
+            val tauColor = if ("wave" in styles) lerp(3.0f, 1.0f) else lerp(1.2f, 0.35f)
+            pulse.low = ema(pulse.low, f?.low ?: 0f, tauColor)
+            pulse.mid = ema(pulse.mid, f?.mid ?: 0f, tauColor)
+            pulse.high = ema(pulse.high, f?.high ?: 0f, tauColor)
+
+            // Mezcla de estilos
+            var target = 0.15f
+            var weight = 0f
+            if ("breath" in styles) { target += 0.55f * breath; weight += 1f }
+            if ("beat" in styles) { target += 0.40f * beatEnv; weight += 1f }
+            if ("wave" in styles) { target += 0.30f + 0.10f * breath; weight += 1f }
+            if (weight > 1f) target = 0.15f + (target - 0.15f) / (0.6f + 0.4f * weight)
+            target = target.coerceIn(0f, 1f)
+
+            // Límite de velocidad: de 0 a 1 en no menos de 1/3 s (menos aún si es "muy suave")
+            val maxStep = dt * lerp(1.2f, 3f)
+            pulse.intensity += (target - pulse.intensity).coerceIn(-maxStep, maxStep)
         }
     }
     return pulse
@@ -105,7 +170,7 @@ fun glowColor(mode: String, pulse: AudioPulse, cover: Color, theme: Color): Colo
 }
 
 private fun intensity(pulse: AudioPulse, settings: Settings): Float =
-    ((0.12f + 0.88f * (0.55f * pulse.level + 0.45f * pulse.beat)) * settings.glowIntensity).coerceIn(0f, 1f)
+    (pulse.intensity * settings.glowIntensity).coerceIn(0f, 1f)
 
 private fun DrawScope.drawEdges(color: Color, inten: Float, maxWidthPx: Float) {
     val w = maxWidthPx * (0.35f + 0.65f * inten)

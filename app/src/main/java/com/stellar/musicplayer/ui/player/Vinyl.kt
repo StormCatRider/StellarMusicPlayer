@@ -70,7 +70,7 @@ fun VinylDisc(song: Song?, isPlaying: Boolean, tint: Color?, modifier: Modifier 
         // Brillo detrás del disco, del color de la portada
         Canvas(Modifier.fillMaxSize()) {
             val inten = if (animated) {
-                (0.25f + 0.75f * (0.55f * pulse.level + 0.45f * pulse.beat)) * settings.glowIntensity
+                (0.2f + 0.8f * pulse.intensity) * settings.glowIntensity
             } else 0.35f
             val c = if (animated) glowColor(settings.animatedColorMode, pulse, cover, primary) else cover
             drawCircle(

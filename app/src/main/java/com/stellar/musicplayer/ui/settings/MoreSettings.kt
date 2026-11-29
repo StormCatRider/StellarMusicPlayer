@@ -77,6 +77,44 @@ fun AppearanceSettings() {
                 color = MaterialTheme.colorScheme.error,
             )
         }
+        Text("Estilo de animación (puedes combinar)", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 6.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("breath" to "Respiración", "beat" to "Pulso suave en golpes", "wave" to "Ola de color").forEach { (id, label) ->
+                SelectableChip(label, id in s.glowStyles) {
+                    SettingsStore.update {
+                        val next = if (id in it.glowStyles) it.glowStyles - id else it.glowStyles + id
+                        it.copy(glowStyles = next.ifEmpty { setOf("breath") }) // siempre al menos uno
+                    }
+                }
+            }
+        }
+        Text(
+            when {
+                s.glowStyles.size > 1 -> "Combinados: se mezclan de forma suave"
+                "beat" in s.glowStyles -> "Se enciende un poco con los golpes de bajo y se apaga despacio"
+                "wave" in s.glowStyles -> "El brillo casi no cambia; el color fluye lento con los tonos"
+                else -> "Sube y baja despacio con el volumen, como respirando"
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text("Suavidad", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
+        Slider(
+            value = s.glowSmoothness,
+            onValueChange = { v -> SettingsStore.update { it.copy(glowSmoothness = v) } },
+            valueRange = 0f..1f,
+        )
+        Row(Modifier.fillMaxWidth()) {
+            Text("Muy suave", style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f))
+            Text("Reactivo", style = MaterialTheme.typography.labelSmall)
+        }
+        Text(
+            "Protección anti-parpadeo siempre activa (máx. 3 cambios fuertes por segundo). " +
+                "Si activas \"Quitar animaciones\" en Android, se usa el modo más suave.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(bottom = 6.dp),
+        )
         Text("Colores", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 6.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SelectableChip("Según tonos 🎵", s.animatedColorMode == "tones") { SettingsStore.update { it.copy(animatedColorMode = "tones") } }
