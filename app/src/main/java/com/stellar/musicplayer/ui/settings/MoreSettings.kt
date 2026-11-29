@@ -63,6 +63,21 @@ fun AppearanceSettings() {
         SelectableChip("Cuadrada", s.coverStyle == "square") { SettingsStore.update { it.copy(coverStyle = "square") } }
         SelectableChip("Vinilo girando", s.coverStyle == "vinyl") { SettingsStore.update { it.copy(coverStyle = "vinyl") } }
     }
+    Text("Color de la portada", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 6.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 6.dp)) {
+        SelectableChip("Más vivo", s.coverColorMode == "vivid") { SettingsStore.update { it.copy(coverColorMode = "vivid") } }
+        SelectableChip("Más presente", s.coverColorMode == "dominant") { SettingsStore.update { it.copy(coverColorMode = "dominant") } }
+        SelectableChip("Más suave", s.coverColorMode == "soft") { SettingsStore.update { it.copy(coverColorMode = "soft") } }
+    }
+    Text(
+        when (s.coverColorMode) {
+            "dominant" -> "El color que ocupa más espacio en la portada"
+            "soft" -> "Tonos apagados y elegantes de la portada"
+            else -> "El color más llamativo de la portada"
+        },
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
     Spacer(Modifier.height(8.dp))
     SwitchRow(
         "Fondo animado con la música",

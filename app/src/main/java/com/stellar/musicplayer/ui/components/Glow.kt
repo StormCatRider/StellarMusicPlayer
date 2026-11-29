@@ -23,7 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import android.content.Context
 import kotlin.math.exp
-import androidx.palette.graphics.Palette
+import com.stellar.musicplayer.data.CoverColor
 import com.stellar.musicplayer.data.Settings
 import com.stellar.musicplayer.data.SettingsStore
 import com.stellar.musicplayer.data.Song
@@ -130,19 +130,15 @@ fun rememberAudioPulse(enabled: Boolean): AudioPulse {
     return pulse
 }
 
-/** Color dominante de la portada (oscuro o claro según el tema). */
+/** Color de la portada según el criterio elegido en Ajustes (más vivo / más presente / más suave). */
 @Composable
 fun rememberCoverTint(song: Song?): Color? {
     val isDark = LocalStellarPalette.current.isDark
+    val mode = SettingsStore.state.collectAsState().value.coverColorMode
     val art = rememberArtworkBitmap(song, 512)
-    val tint by produceState<Color?>(null, art, isDark) {
+    val tint by produceState<Color?>(null, art, isDark, mode) {
         value = art?.let { bmp ->
-            withContext(Dispatchers.Default) {
-                val p = Palette.from(bmp).maximumColorCount(16).generate()
-                val sw = if (isDark) p.darkVibrantSwatch ?: p.vibrantSwatch ?: p.dominantSwatch
-                else p.lightVibrantSwatch ?: p.lightMutedSwatch ?: p.dominantSwatch
-                sw?.rgb?.let { Color(it) }
-            }
+            withContext(Dispatchers.Default) { CoverColor.pick(bmp, isDark, mode)?.let { Color(it) } }
         }
     }
     return tint
