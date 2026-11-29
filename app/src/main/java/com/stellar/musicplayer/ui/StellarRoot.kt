@@ -102,6 +102,8 @@ fun StellarRoot(vm: PlayerViewModel, carRequested: Boolean, onCarRequestHandled:
     var showWrapped by rememberSaveable { mutableStateOf(false) }
     var manualCar by rememberSaveable { mutableStateOf(false) }
     var openMix by remember { mutableStateOf<Mix?>(null) }
+    /** Si la pantalla actual se abrió desde la canción, el gesto contrario regresa a la canción. */
+    var returnToPlayer by rememberSaveable { mutableStateOf(false) }
     val showCar = carActive || manualCar
 
     LaunchedEffect(carRequested) {
@@ -112,7 +114,15 @@ fun StellarRoot(vm: PlayerViewModel, carRequested: Boolean, onCarRequestHandled:
     }
 
     // Atrás: el que esté encima se cierra primero (los últimos registrados tienen prioridad)
-    BackHandler(enabled = pane != Pane.HOME) { pane = Pane.HOME }
+    fun backFromPane() {
+        pane = Pane.HOME
+        if (returnToPlayer) {
+            returnToPlayer = false
+            showPlayer = true
+        }
+    }
+
+    BackHandler(enabled = pane != Pane.HOME) { backFromPane() }
     BackHandler(enabled = openMix != null) { openMix = null }
     BackHandler(enabled = showPlayer) { showPlayer = false }
     BackHandler(enabled = showStats) { showStats = false }
@@ -121,7 +131,7 @@ fun StellarRoot(vm: PlayerViewModel, carRequested: Boolean, onCarRequestHandled:
     BackHandler(enabled = showCar) { manualCar = false; CarMode.exit() }
 
     val pulse = rememberAudioPulse(settings.animatedBg && !settings.hifiMode)
-    val openPlayer = { showPlayer = true }
+    val openPlayer = { returnToPlayer = false; showPlayer = true }
 
     CompositionLocalProvider(LocalAudioPulse provides pulse) {
         Box(
@@ -130,11 +140,11 @@ fun StellarRoot(vm: PlayerViewModel, carRequested: Boolean, onCarRequestHandled:
                 .background(MaterialTheme.colorScheme.background)
         ) {
             AnimatedContent(targetState = pane, transitionSpec = { paneTransition() }, label = "pane") { p ->
-                val toHome = { pane = Pane.HOME }
+                val toHome = { backFromPane() }
                 when (p) {
                     Pane.HOME -> HomeScreen(
                         vm = vm,
-                        onNavigate = { pane = it },
+                        onNavigate = { returnToPlayer = false; pane = it },
                         onOpenPlayer = openPlayer,
                         onOpenSettings = { showSettings = true },
                         onOpenStats = { showStats = true },
@@ -161,8 +171,10 @@ fun StellarRoot(vm: PlayerViewModel, carRequested: Boolean, onCarRequestHandled:
             Overlay(showPlayer, slideInVertically { it }, slideOutVertically { it }) {
                 PlayerScreen(
                     vm,
-                    onClose = { showPlayer = false },
-                    onOpenQueue = { showPlayer = false; pane = Pane.QUEUE },
+                    // ↓ siempre lleva a Inicio
+                    onClose = { returnToPlayer = false; showPlayer = false; pane = Pane.HOME },
+                    // ← Cola · → Favoritos · ↑ Biblioteca · botón Sonido; al regresar vuelve a la canción
+                    onNavigate = { target -> returnToPlayer = true; pane = target; showPlayer = false },
                 )
             }
             Overlay(showStats, slideInHorizontally { it } + fadeIn(), slideOutHorizontally { it } + fadeOut()) {

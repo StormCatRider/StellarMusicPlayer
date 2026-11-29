@@ -37,6 +37,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -98,6 +99,7 @@ import com.stellar.musicplayer.data.TrackInfoReader
 import com.stellar.musicplayer.data.TrackTechInfo
 import com.stellar.musicplayer.data.formatDuration
 import com.stellar.musicplayer.playback.OutputInfo
+import com.stellar.musicplayer.ui.Pane
 import com.stellar.musicplayer.ui.PlayerViewModel
 import com.stellar.musicplayer.ui.components.AddToPlaylistDialog
 import com.stellar.musicplayer.ui.components.Artwork
@@ -111,14 +113,15 @@ import kotlin.math.max
 
 /**
  * Pantalla de reproducción (se abre desde el mini reproductor).
- * Deslizar abajo = cerrar · deslizar a los lados = canción siguiente/anterior.
+ * Gestos en cruz: ← Cola · → Favoritos · ↑ Biblioteca · ↓ Inicio.
+ * Las canciones se cambian solo con los botones.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun PlayerScreen(
     vm: PlayerViewModel,
     onClose: () -> Unit,
-    onOpenQueue: () -> Unit,
+    onNavigate: (Pane) -> Unit,
 ) {
     val state by vm.state.collectAsState()
     val settings by SettingsStore.state.collectAsState()
@@ -128,8 +131,7 @@ fun PlayerScreen(
     val song = state.song
     val tint = rememberCoverTint(song)
     val close by rememberUpdatedState(onClose)
-    val next by rememberUpdatedState(vm::next)
-    val prev by rememberUpdatedState(vm::previous)
+    val navigate by rememberUpdatedState(onNavigate)
 
     var showLyrics by rememberSaveable { mutableStateOf(false) }
     var playlistDialog by remember { mutableStateOf(false) }
@@ -149,8 +151,10 @@ fun PlayerScreen(
                     onDragEnd = {
                         val t = 80.dp.toPx()
                         if (abs(total.x) > abs(total.y)) {
-                            if (total.x < -t) next() else if (total.x > t) prev()
-                        } else if (total.y > t) close()
+                            if (total.x < -t) navigate(Pane.QUEUE) else if (total.x > t) navigate(Pane.FAVORITES)
+                        } else {
+                            if (total.y < -t) navigate(Pane.LIBRARY) else if (total.y > t) close()
+                        }
                     },
                 ) { change, drag ->
                     change.consume()
@@ -174,7 +178,8 @@ fun PlayerScreen(
                     textAlign = TextAlign.Center,
                     modifier = Modifier.weight(1f),
                 )
-                IconButton(onClick = onOpenQueue) { Icon(Icons.AutoMirrored.Rounded.QueueMusic, "Cola") }
+                IconButton(onClick = { onNavigate(Pane.SOUND) }) { Icon(Icons.Rounded.Equalizer, "Sonido") }
+                IconButton(onClick = { onNavigate(Pane.QUEUE) }) { Icon(Icons.AutoMirrored.Rounded.QueueMusic, "Cola") }
                 Box {
                     IconButton(onClick = { menu = true }, enabled = song != null) { Icon(Icons.Rounded.MoreVert, "Más") }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -335,7 +340,7 @@ fun PlayerScreen(
                 }
             }
             Text(
-                "↓ cerrar · ← → cambiar canción",
+                "↓ Inicio · ↑ Biblioteca · ← Cola · → Favoritos",
                 style = MaterialTheme.typography.labelSmall,
                 color = scheme.onSurfaceVariant.copy(alpha = 0.6f),
                 textAlign = TextAlign.Center,
