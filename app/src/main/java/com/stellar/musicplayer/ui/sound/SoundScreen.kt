@@ -58,7 +58,7 @@ import kotlin.math.roundToInt
 /** Ajustes de sonido (se abre deslizando hacia abajo). */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SoundScreen(vm: PlayerViewModel, onBack: () -> Unit) {
+fun SoundScreen(vm: PlayerViewModel, onBack: () -> Unit, onOpenPlayer: () -> Unit = onBack) {
     val settings by SettingsStore.state.collectAsState()
     val info by AudioEffects.info.collectAsState()
     var savePresetDialog by remember { mutableStateOf(false) }
@@ -243,7 +243,7 @@ fun SoundScreen(vm: PlayerViewModel, onBack: () -> Unit) {
             }
             Spacer(Modifier.height(16.dp))
         }
-        MiniPlayer(vm, onOpen = onBack)
+        MiniPlayer(vm, onOpen = onOpenPlayer)
     }
 
     if (savePresetDialog) {

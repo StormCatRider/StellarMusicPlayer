@@ -39,7 +39,7 @@ import com.stellar.musicplayer.ui.components.SongRow
 
 /** Cola de reproducción (se abre deslizando a la izquierda). */
 @Composable
-fun QueueScreen(vm: PlayerViewModel, onBack: () -> Unit) {
+fun QueueScreen(vm: PlayerViewModel, onBack: () -> Unit, onOpenPlayer: () -> Unit = onBack) {
     val state by vm.state.collectAsState()
     val listState = rememberLazyListState()
     var saveDialog by remember { mutableStateOf(false) }
@@ -102,7 +102,7 @@ fun QueueScreen(vm: PlayerViewModel, onBack: () -> Unit) {
                 }
             }
         }
-        MiniPlayer(vm, onOpen = onBack)
+        MiniPlayer(vm, onOpen = onOpenPlayer)
     }
 
     if (saveDialog) AddToPlaylistDialog(state.queue.map { it.song }) { saveDialog = false }

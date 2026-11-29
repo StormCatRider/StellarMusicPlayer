@@ -178,12 +178,14 @@ fun ScreenHeader(
 fun MiniPlayer(vm: PlayerViewModel, onOpen: () -> Unit) {
     val state by vm.state.collectAsState()
     val song = state.song ?: return
+    val tint = rememberCoverTint(song)
     Surface(
         color = MaterialTheme.colorScheme.surfaceVariant,
         modifier = Modifier
             .fillMaxWidth()
             .padding(8.dp)
             .clip(RoundedCornerShape(14.dp))
+            .musicEdgeGlow(tint)
             .clickable(onClick = onOpen),
     ) {
         Column {

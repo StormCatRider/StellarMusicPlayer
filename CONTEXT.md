@@ -1,7 +1,7 @@
 # CONTEXT.md — Stellar Music Player
 
 > Pega o adjunta este archivo al inicio de un chat nuevo para continuar el proyecto.
-> Última actualización: 28 nov 2026 · Versión 1.0 (compila ✅ en GitHub Actions)
+> Última actualización: 28 nov 2026 · Versión 1.1 (compila ✅ en GitHub Actions)
 
 ## 1. Qué es
 
@@ -35,10 +35,33 @@ No es para Play Store: se instala directo en el teléfono del dueño (por eso se
 | Widget | Estilo WALKMAN Home: portada grande, título y artista, anterior / play-pausa / siguiente |
 | Entrega | "Todo de una vez" (no por etapas) |
 
+### Añadido en v1.1 (pedido por el usuario)
+| Tema | Decisión |
+|---|---|
+| Inicio (Home) | **Centro de la cruz** (reemplaza al reproductor como centro). Tiene un botón grande de Aleatorio, accesos rápidos, Daily Mix, escuchado recientemente, agregados recientemente, minutos de la semana y acceso al Wrapped |
+| Cruz | En Inicio: ↓ estando arriba abre Sonido, ↑ al llegar al final abre Biblioteca, ← abre Cola, → abre Favoritos. **Se regresa con el gesto contrario**: en Biblioteca, bajar el dedo estando hasta arriba (si hay detalle abierto, regresa un nivel); en Sonido, subir estando hasta abajo; en Cola deslizar →; en Favoritos deslizar ←. Usa `rememberEdgeSwipe` (overscroll con NestedScrollConnection) y `horizontalSwipe` |
+| Reproductor | Ahora es una capa que se abre desde el mini reproductor. Deslizar ↓ lo cierra y deslizar ←/→ cambia de canción |
+| Daily Mix | Hasta 6 mixes diarios: "Tu mezcla del día", 3 por género, "Mix de <artista top>" y "Redescubre". Se generan con semilla del día y cambian a medianoche. Peso según reproducciones, saltos, favoritos y gatos |
+| Gatos 😺/😾 | 😺 = sale más seguido (×2.5). 😾 = sale menos (×0.25). 😾 dos veces = nunca. Un tercer toque lo regresa a normal. Se guarda en `TasteStore` |
+| Carpetas | En Ajustes se pueden incluir o excluir carpetas en árbol; excluir una carpeta excluye sus subcarpetas |
+| Hi-Fi | Ruta pura: sin ecualizador, graves, fundido ni ReplayGain. Salida float. **Bit-perfect por DAC USB** (Android 14+, `AudioMixerAttributes`). Muestra un indicador de la salida real (kHz, bits y dispositivo) |
+| Letras | Editor para escribir/pegar, importar .lrc y **sincronizar tocando** "Marcar línea" mientras suena. Se guarda como `.lrc` junto a la canción |
+| Fondo animado | Opcional. Pulsa con el beat y el volumen en Inicio, el reproductor, el mini reproductor y el vinilo. Color seleccionable: **tonos** (graves cálido / medios portada / agudos frío), **portada** o **tema**. Zonas: todo el fondo y/o bordes, con intensidad ajustable. El audio se analiza con `TeeAudioProcessor` + `LevelTap`, sin permiso de micrófono |
+| Vinilo | Estilo de portada opcional: disco que gira con la portada como etiqueta y brillo del color de la portada. En pausa aparece el **gatito dormido** (`stellar_sleeping_cat.png`, recortado del logo del vinilo) |
+| Estadísticas | Por semana, mes, año o siempre: minutos, reproducciones, días, racha, gráfica por hora, top canciones/artistas/álbumes, géneros y descubrimientos. Historial en SQLite (`StatsDb`) |
+| Wrapped | Historias animadas (7 páginas) con "personalidad de gato" según la hora favorita. La tarjeta final se puede **compartir como imagen** (GraphicsLayer + FileProvider) |
+| Normalización | ReplayGain por canción o álbum. Una ganancia negativa baja el volumen; una positiva usa `LoudnessEnhancer` |
+| Etiquetas | Edita título, artista, álbum, artista del álbum, género, año, pista y **portada dentro del archivo** con jaudiotagger 3.0.1 (`setAndroid(true)`). Requiere "Acceso a todos los archivos" |
+| Modo coche | Se activa al conectar el Bluetooth del coche (se elige en Ajustes por nombre). Botones gigantes, pantalla siempre encendida y deslizar para cambiar canción. Si la app está en segundo plano, manda una notificación |
+| Widget | Fondo del color de la portada, oscurecido. No pulsa porque Android limita las actualizaciones de widgets |
+| Pantalla de bloqueo | Opción `showOnLockScreen` (`setShowWhenLocked`): si Stellar estaba abierto, se ve sobre el bloqueo. La notificación y el reproductor del bloqueo los dibuja Android y **no se pueden animar** |
+| Texto en temas oscuros | Arreglado con un `Surface` raíz en MainActivity que fija `LocalContentColor` |
+
 ### Logos (los dio el usuario)
 - **Gato negro con audífonos neón y ecualizador:** es el icono de la app. Está en `mipmap-*/ic_launcher*.png` y `drawable-nodpi/ic_launcher_logo.png` (foreground adaptable), con fondo `#090E3C`. Una copia está en `drawable-nodpi/stellar_logo.png` (pantalla "Acerca de").
 - **Gato blanco dormido sobre un vinilo con estrellas:** está en `drawable-nodpi/stellar_vinyl_cat.png`. Se usa en la bienvenida, en el reproductor vacío y como portada por defecto del widget.
 - **Icono de notificación:** `drawable/ic_stat_stellar.xml`, un vector con la silueta del gato con audífonos.
+- **Gato dormido (pausa del vinilo):** `drawable-nodpi/stellar_sleeping_cat.png`, recortado del logo del vinilo.
 - **Paleta de la marca:** azul marino `#090E3C`, cian `#2CA7FE`, violeta `#7D7AFC` y rosa neón.
 
 ## 3. Arquitectura
@@ -80,6 +103,8 @@ app/src/main/java/com/stellar/musicplayer/
     └── theme/Palettes.kt (StellarPalette con JSON, 13 paletas) + Theme.kt (StellarTheme, LocalStellarPalette)
 ```
 
+**Archivos nuevos en v1.1:** `data/StatsDb.kt`, `StatsCalculator.kt`, `TasteStore.kt`, `DailyMixEngine.kt` · `playback/AudioLevels.kt` (LevelTap), `OutputInfo.kt` (también CarMode), `ReplayGain.kt` · `ui/components/Gestures.kt`, `Glow.kt` (AudioPulse, musicBackground, rememberCoverTint) · `ui/home/HomeScreen.kt`, `MixScreen.kt` · `ui/player/Vinyl.kt` · `ui/lyrics/LyricsEditor.kt` · `ui/tags/TagEditor.kt` · `ui/stats/StatsScreen.kt`, `WrappedScreen.kt` · `ui/car/CarModeScreen.kt` · `ui/settings/MoreSettings.kt` (carpetas, Hi-Fi, volumen, apariencia, coche).
+
 **Patrón:** la app y el servicio comparten proceso.
 - Los singletons (`MusicRepository`, `SettingsStore`, `AudioEffects`, `SleepTimer`) se comparten entre los dos.
 - La UI controla la reproducción **solo** a través de `MediaController`.
@@ -90,7 +115,9 @@ app/src/main/java/com/stellar/musicplayer/
 - ✅ Código completo (~4,750 líneas de Kotlin) y recursos entregados en `StellarMusicPlayer.zip`.
 - ✅ **Compila.** GitHub Actions (`.github/workflows/build-apk.yml`) corre `assembleDebug` en cada push a `main` o `initial-app`. En `main` además publica `StellarMusicPlayer.apk` en **Releases** (tag `v1.0.<n>`).
 - ℹ️ Firma: el APK usa la llave de debug del runner, que cambia en cada build. Para actualizar puede ser necesario desinstalar primero. Mejora pendiente: llave propia guardada en GitHub Secrets (nunca en el repo).
-- ⚠️ Falta probarlo en un dispositivo real: widget, Android Auto, ecualizador y reanudar con audífonos.
+- ⚠️ Falta probarlo en un dispositivo real: widget, Android Auto, ecualizador, reanudar con audífonos, fondo animado (sincronía de ~180 ms), bit-perfect con DAC, editor de etiquetas y modo coche.
+- v1.1 está en la rama `v1.1-funciones` (PR hacia `main`).
+- Problemas del usuario en Android Studio ya resueltos: (1) Java 25 contra Gradle 8.11 → poner el Gradle JDK en 17/21; (2) carpeta `.idea` creada cuando `main` solo tenía el README → borrar `.idea` y `.gradle` y volver a abrir.
 
 ## 5. Limitaciones conocidas
 
@@ -101,21 +128,23 @@ app/src/main/java/com/stellar/musicplayer/
 - Si el servicio está pausado, Android 12+ puede bloquear pasarlo a primer plano desde segundo plano.
 - Las letras incrustadas en el audio (USLT / LYRICS) **no** se leen; solo `.lrc` o `.txt`.
 - Mover canciones en la cola es con botones ↑ y ↓, no arrastrando.
+- El fondo animado no funciona en modo Hi-Fi: la salida float salta los procesadores de audio.
+- El modo coche y reanudar con audífonos dependen de que el servicio siga vivo. Android no deja abrir la app sola desde segundo plano, por eso se manda una notificación.
+- El bit-perfect solo funciona con DAC USB en Android 14+. Al cambiar de frecuencia, la salida se reabre (pequeño corte).
+- El widget no pulsa con el beat; solo toma el color de la portada.
 - La navegación interna de la Biblioteca se pierde al rotar la pantalla (usa `remember`, no `rememberSaveable`).
 
 ## 6. Ideas para siguientes versiones
 
 - Probar en el Pixel y corregir lo que falle en el uso real.
+- Posible actualización a Gradle 9 / AGP 9.x para que funcione con el Java 25 de Android Studio sin configurar nada.
 - Firma con llave propia vía GitHub Secrets para actualizar sin desinstalar.
 - Crossfade real con dos ExoPlayer.
 - Leer letras incrustadas.
 - Reordenar la cola arrastrando.
 - Ordenar listas (por fecha, año o artista) y fast-scroll con índice A–Z.
-- Estadísticas de reproducción: más escuchadas y recientes.
-- Editor de etiquetas.
 - Pantalla de bloqueo propia o estilo "Walkman Home".
 - Widget en tamaños 2×2 y 4×1.
-- Animación del vinilo girando mientras suena.
 - Tema dinámico Material You como opción adicional.
 
 ## 7. Cómo trabajar con el usuario

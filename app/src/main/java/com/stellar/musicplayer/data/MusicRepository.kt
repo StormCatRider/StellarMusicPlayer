@@ -28,6 +28,8 @@ object MusicRepository {
     private val _scanning = MutableStateFlow(false)
     val scanning: StateFlow<Boolean> = _scanning
 
+    /** Todas las canciones del teléfono, sin aplicar el filtro de carpetas. */
+    @Volatile private var rawSongs: List<Song> = emptyList()
     @Volatile private var byId: Map<Long, Song> = emptyMap()
     @Volatile private var byPath: Map<String, Song> = emptyMap()
     @Volatile var loaded: Boolean = false
@@ -55,17 +57,31 @@ object MusicRepository {
         if (!hasPermission()) return@withLock _library.value
         _scanning.value = true
         try {
-            val songs = withContext(Dispatchers.IO) { querySongs() }
-            val lib = withContext(Dispatchers.Default) { buildLibrary(songs) }
-            byId = songs.associateBy { it.id }
-            byPath = songs.associateBy { it.path }
-            _library.value = lib
+            rawSongs = withContext(Dispatchers.IO) { querySongs() }
+            val lib = applyFolderFilter()
             loaded = true
             lib
         } finally {
             _scanning.value = false
         }
     }
+
+    /** Vuelve a filtrar con las carpetas excluidas sin re-escanear el teléfono. */
+    suspend fun applyFolderFilter(): Library = withContext(Dispatchers.Default) {
+        val excluded = SettingsStore.state.value.excludedFolders
+        val songs = if (excluded.isEmpty()) rawSongs else rawSongs.filter { s ->
+            excluded.none { ex -> s.folder == ex || s.folder.startsWith("$ex/") }
+        }
+        val lib = buildLibrary(songs)
+        byId = songs.associateBy { it.id }
+        byPath = songs.associateBy { it.path }
+        _library.value = lib
+        lib
+    }
+
+    /** Carpetas que contienen música (sin filtrar), con número de canciones directas. */
+    fun allMusicFolders(): List<Pair<String, Int>> =
+        rawSongs.groupingBy { it.folder }.eachCount().toList().sortedBy { it.first.lowercase() }
 
     private fun clean(value: String?, fallback: String): String =
         if (value.isNullOrBlank() || value == MediaStore.UNKNOWN_STRING) fallback else value

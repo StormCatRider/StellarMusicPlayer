@@ -27,7 +27,7 @@ import com.stellar.musicplayer.ui.components.SongRow
 
 /** Favoritos (se abre deslizando a la derecha). */
 @Composable
-fun FavoritesScreen(vm: PlayerViewModel, onBack: () -> Unit) {
+fun FavoritesScreen(vm: PlayerViewModel, onBack: () -> Unit, onOpenPlayer: () -> Unit = onBack) {
     val settings by SettingsStore.state.collectAsState()
     val lib by MusicRepository.library.collectAsState()
     val player by vm.state.collectAsState()
@@ -64,6 +64,6 @@ fun FavoritesScreen(vm: PlayerViewModel, onBack: () -> Unit) {
                 }
             }
         }
-        MiniPlayer(vm, onOpen = onBack)
+        MiniPlayer(vm, onOpen = onOpenPlayer)
     }
 }
