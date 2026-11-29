@@ -53,6 +53,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.stellar.musicplayer.R
+import com.stellar.musicplayer.ui.theme.themedLogo
 import com.stellar.musicplayer.data.Album
 import com.stellar.musicplayer.data.DailyMixEngine
 import com.stellar.musicplayer.data.Mix
@@ -127,7 +128,7 @@ fun HomeScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Image(
-                painterResource(R.drawable.stellar_logo), null,
+                painterResource(themedLogo()), null,
                 modifier = Modifier
                     .size(34.dp)
                     .clip(RoundedCornerShape(9.dp)),

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="icon_bg_walkman">#FF040406</color>
+    <color name="icon_bg_normal_dark">#FF0E0F0F</color>
+    <color name="icon_bg_normal_light">#FFF9F9F9</color>
+    <color name="icon_bg_classic">#FFF5E9DA</color>
+    <color name="icon_bg_pastel">#FFFEF3F8</color>
+    <color name="icon_bg_cyberpunk">#FF0C011E</color>
+    <color name="icon_bg_midnight">#FF02081C</color>
+    <color name="icon_bg_ocean">#FF021823</color>
+    <color name="icon_bg_forest">#FF06180E</color>
+    <color name="icon_bg_sunset">#FF1F0811</color>
+    <color name="icon_bg_sakura">#FFFDF2F6</color>
+    <color name="icon_bg_mono">#FF000000</color>
+    <color name="icon_bg_amber">#FF0B0201</color>
+</resources>

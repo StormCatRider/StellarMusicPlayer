@@ -53,6 +53,8 @@ data class Settings(
     val carDevices: Set<String> = emptySet(),
     /** Mostrar Stellar sobre la pantalla de bloqueo si estaba abierto. */
     val showOnLockScreen: Boolean = false,
+    /** El icono de la app cambia según el tema. */
+    val themedIcon: Boolean = true,
 )
 
 data class PlaybackSnapshot(
@@ -123,6 +125,7 @@ object SettingsStore {
             glowSmoothness = prefs.getFloat("glowSmoothness", d.glowSmoothness),
             carDevices = prefs.getStringSet("carDevices", emptySet())!!.toSet(),
             showOnLockScreen = prefs.getBoolean("showOnLockScreen", d.showOnLockScreen),
+            themedIcon = prefs.getBoolean("themedIcon", d.themedIcon),
         )
     }
 
@@ -155,6 +158,7 @@ object SettingsStore {
             .putFloat("glowSmoothness", s.glowSmoothness)
             .putStringSet("carDevices", HashSet(s.carDevices))
             .putBoolean("showOnLockScreen", s.showOnLockScreen)
+            .putBoolean("themedIcon", s.themedIcon)
             .apply()
     }
 

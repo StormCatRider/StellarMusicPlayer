@@ -24,6 +24,7 @@ import com.stellar.musicplayer.ui.PlayerViewModel
 import com.stellar.musicplayer.ui.StellarRoot
 import com.stellar.musicplayer.ui.theme.Palettes
 import com.stellar.musicplayer.ui.theme.StellarTheme
+import com.stellar.musicplayer.ui.theme.ThemeIcons
 
 class MainActivity : ComponentActivity() {
 
@@ -61,6 +62,12 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // Cambiar el icono al salir, para no interrumpir mientras se usa la app
+        ThemeIcons.apply(applicationContext)
     }
 
     override fun onNewIntent(intent: Intent) {

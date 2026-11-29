@@ -66,6 +66,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.stellar.musicplayer.R
+import com.stellar.musicplayer.ui.theme.themedLogo
 import com.stellar.musicplayer.data.ArtworkLoader
 import com.stellar.musicplayer.data.LyricsLoader
 import com.stellar.musicplayer.data.MusicRepository
@@ -144,6 +145,11 @@ fun SettingsScreen(onBack: () -> Unit) {
                     }
                     OutlinedButton(onClick = { themesOpen = true }) { Text("Cambiar") }
                 }
+                ToggleRow(
+                    "Icono de la app según el tema",
+                    "Cambia al salir de Stellar; el lanzador puede tardar unos segundos en mostrarlo",
+                    settings.themedIcon,
+                ) { v -> SettingsStore.update { it.copy(themedIcon = v) } }
             }
 
             // ---------- Reproductor ----------
@@ -239,7 +245,7 @@ fun SettingsScreen(onBack: () -> Unit) {
             Group("Acerca de") {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Image(
-                        painterResource(R.drawable.stellar_logo), null,
+                        painterResource(themedLogo()), null,
                         modifier = Modifier
                             .size(64.dp)
                             .clip(RoundedCornerShape(14.dp)),
