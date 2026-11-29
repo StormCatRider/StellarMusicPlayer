@@ -285,7 +285,10 @@ class PlaybackService : MediaLibraryService() {
             newPosition: Player.PositionInfo,
             reason: Int
         ) {
-            if (reason == Player.DISCONTINUITY_REASON_SEEK) lastTransitionAuto = false
+            if (reason == Player.DISCONTINUITY_REASON_SEEK) {
+                lastTransitionAuto = false
+                updateWidget()
+            }
         }
     }
 
@@ -317,6 +320,7 @@ class PlaybackService : MediaLibraryService() {
     private fun startTicker() = scope.launch {
         var last = System.currentTimeMillis()
         var sinceSave = 0L
+        var sinceWidget = 0L
         while (isActive) {
             delay(1000)
             val now = System.currentTimeMillis()
@@ -329,6 +333,14 @@ class PlaybackService : MediaLibraryService() {
                 if (sinceSave > 15_000) {
                     saveSnapshot()
                     sinceSave = 0
+                }
+                // Línea de tiempo del widget compacto (cada 2 s, solo si hay uno en pantalla)
+                sinceWidget += dt
+                if (sinceWidget >= 2000) {
+                    sinceWidget = 0
+                    if (WidgetUpdater.hasSmall(this@PlaybackService)) {
+                        WidgetUpdater.updateProgress(this@PlaybackService, player.currentPosition, curDuration)
+                    }
                 }
             }
         }
@@ -364,7 +376,9 @@ class PlaybackService : MediaLibraryService() {
     private fun updateWidget() {
         val song = MusicRepository.songById(player.currentMediaItem?.songId())
         val playing = player.isPlaying
-        scope.launch { WidgetUpdater.update(this@PlaybackService, song, playing) }
+        val pos = player.currentPosition
+        val dur = player.duration.takeIf { it != C.TIME_UNSET } ?: song?.durationMs ?: 0L
+        scope.launch { WidgetUpdater.update(this@PlaybackService, song, playing, pos, dur) }
     }
 
     // ---------------- Volumen: fundido + ReplayGain ----------------
