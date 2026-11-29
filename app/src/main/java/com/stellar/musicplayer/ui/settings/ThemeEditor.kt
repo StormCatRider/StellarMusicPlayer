@@ -75,7 +75,7 @@ fun ThemeEditorDialog(
         Triple("Texto secundario", p.onSurfaceVariant) { v: Long -> p.copy(onSurfaceVariant = v) },
     )
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Column(
             Modifier
                 .fillMaxSize()
