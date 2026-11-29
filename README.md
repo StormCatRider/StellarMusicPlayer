@@ -12,6 +12,16 @@ Está hecho en **Kotlin + Jetpack Compose + Media3 (ExoPlayer)**.
 - Android mínimo: **10 (API 29)**. Target: API 35.
 - JDK 17 (viene incluido en Android Studio).
 
+## Novedades v1.1
+
+- **Inicio** al centro de la cruz, con botón grande de **Aleatorio** y **Daily Mix** que cambian cada día. Usa 😺 / 😾 en el reproductor para que una canción salga más o menos en los mixes.
+- **Regresar con el gesto contrario.** En Biblioteca y Sonido funciona al llegar al tope de la lista.
+- **Fondo animado** que pulsa con la música. Los colores pueden ir según los tonos, la portada o el tema.
+- **Vinilo girando** con el gatito dormido cuando pausas.
+- **Modo Hi-Fi** con bit-perfect por DAC USB (Android 14+) e indicador de la salida real.
+- **Letras**: escribir, pegar, importar .lrc o sincronizar tocando.
+- **Editor de etiquetas y portadas**, **estadísticas**, **Wrapped** compartible, **normalización ReplayGain**, **elegir carpetas** y **modo coche** por Bluetooth.
+
 ## Navegación en cruz (estilo Walkman)
 
 ```
@@ -22,13 +32,13 @@ Está hecho en **Kotlin + Jetpack Compose + Media3 (ExoPlayer)**.
                  ↑ desliza arriba
 ```
 
-En la pantalla de reproducción:
-- Desliza **hacia arriba** para abrir la Biblioteca.
-- Desliza **hacia abajo** para abrir Sonido (ecualizador, transiciones y temporizador).
-- Desliza **a la izquierda** para abrir la Cola.
-- Desliza **a la derecha** para abrir Favoritos.
+Desde **Inicio**:
+- Sigue subiendo al llegar al final para abrir la **Biblioteca**.
+- Baja estando hasta arriba para abrir **Sonido** (ecualizador, transiciones y temporizador).
+- Desliza **a la izquierda** para abrir la **Cola**.
+- Desliza **a la derecha** para abrir **Favoritos**.
 
-También hay botones en la barra superior. Para volver al reproductor puedes usar la flecha, el botón atrás, el mini reproductor o arrastrar la cabecera.
+Para volver haz el movimiento contrario, o usa la flecha o el botón atrás. El **reproductor** se abre tocando el mini reproductor; deslizar hacia abajo lo cierra y deslizar a los lados cambia de canción.
 
 ## Funciones
 
