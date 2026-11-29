@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import com.stellar.musicplayer.R
+import com.stellar.musicplayer.ui.theme.themedLogo
 import com.stellar.musicplayer.data.StatsCalculator
 import com.stellar.musicplayer.data.StatsPeriod
 import com.stellar.musicplayer.data.StatsSummary
@@ -259,7 +260,7 @@ private fun PersonalityPage(s: StatsSummary) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         White("Tu personalidad musical", 22)
         Spacer(Modifier.height(16.dp))
-        Image(painterResource(R.drawable.stellar_logo), null, modifier = Modifier.size(140.dp).clip(RoundedCornerShape(32.dp)))
+        Image(painterResource(themedLogo()), null, modifier = Modifier.size(140.dp).clip(RoundedCornerShape(32.dp)))
         Spacer(Modifier.height(16.dp))
         White(name, 40, FontWeight.Black)
         White(desc, 18, alpha = 0.85f)
@@ -289,7 +290,7 @@ private fun SummaryPage(s: StatsSummary, year: Int) {
                 .fillMaxWidth(),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Image(painterResource(R.drawable.stellar_logo), null, modifier = Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)))
+                Image(painterResource(themedLogo()), null, modifier = Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)))
                 Text("  Mi $year en Stellar", color = Color.White, fontWeight = FontWeight.Black, fontSize = 20.sp)
             }
             Spacer(Modifier.height(16.dp))
