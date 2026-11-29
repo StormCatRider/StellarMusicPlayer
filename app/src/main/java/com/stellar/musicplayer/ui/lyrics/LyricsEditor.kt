@@ -231,32 +231,12 @@ private fun SyncTab(
             style = MaterialTheme.typography.bodySmall,
             color = scheme.onSurfaceVariant,
         )
-        LazyColumn(state = listState, modifier = Modifier.weight(1f).padding(vertical = 8.dp)) {
-            itemsIndexed(lines) { i, line ->
-                val t = times.getOrNull(i)
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .background(if (i == cursor) scheme.primary.copy(alpha = 0.18f) else androidx.compose.ui.graphics.Color.Transparent)
-                        .clickable { onCursor(i) }
-                        .padding(vertical = 8.dp, horizontal = 6.dp),
-                ) {
-                    Text(
-                        t?.let { LyricsWriter.formatTime(it) } ?: "--:--.--",
-                        color = if (t != null) scheme.primary else scheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.labelMedium,
-                        modifier = Modifier.width(74.dp),
-                    )
-                    Text(line, fontWeight = if (i == cursor) FontWeight.Bold else FontWeight.Normal)
-                }
-            }
-        }
+        // Controles ARRIBA de la lista para que siempre se vean, en cualquier pantalla
         Text(LyricsWriter.formatTime(positionMs), style = MaterialTheme.typography.titleMedium, color = scheme.primary)
         Row(
             Modifier
                 .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(bottom = 8.dp),
+                .padding(vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -282,5 +262,30 @@ private fun SyncTab(
                 modifier = Modifier.weight(1f).height(56.dp),
             ) { Text(if (cursor < lines.size) "Marcar línea ${cursor + 1}" else "¡Listo! Guarda arriba") }
         }
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.weight(1f),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 4.dp, bottom = 48.dp),
+        ) {
+            itemsIndexed(lines) { i, line ->
+                val t = times.getOrNull(i)
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .background(if (i == cursor) scheme.primary.copy(alpha = 0.18f) else androidx.compose.ui.graphics.Color.Transparent)
+                        .clickable { onCursor(i) }
+                        .padding(vertical = 8.dp, horizontal = 6.dp),
+                ) {
+                    Text(
+                        t?.let { LyricsWriter.formatTime(it) } ?: "--:--.--",
+                        color = if (t != null) scheme.primary else scheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelMedium,
+                        modifier = Modifier.width(74.dp),
+                    )
+                    Text(line, fontWeight = if (i == cursor) FontWeight.Bold else FontWeight.Normal)
+                }
+            }
+        }
+
     }
 }
