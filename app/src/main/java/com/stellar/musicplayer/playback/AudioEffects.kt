@@ -11,7 +11,10 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlin.math.roundToInt
 
 /** Datos del ecualizador del dispositivo, para dibujar la UI. */
@@ -76,19 +79,93 @@ object AudioEffects {
         apply(SettingsStore.state.value)
     }
 
-    private fun apply(s: Settings) {
+    // ---------- Anti-chasquido ----------
+    // Activar/desactivar un efecto de audio de golpe produce un "click" o estática.
+    // Antes de esos cambios se baja el volumen ~0.12 s, se aplica el cambio y se sube ~0.25 s.
+
+    /** Multiplicador de volumen (0..1) que aplica el servicio sobre el reproductor. */
+    @Volatile var duck: Float = 1f
+        private set
+
+    /** true mientras hay una transición: el servicio actualiza el volumen más seguido. */
+    @Volatile var ducking: Boolean = false
+        private set
+
+    /** El servicio lo usa para aplicar [duck] al volumen en cada paso de la rampa, sin retraso. */
+    var volumeHook: (() -> Unit)? = null
+
+    private val mutex = Mutex()
+    private var lastEq: Boolean? = null
+    private var lastBass: Boolean? = null
+    private var lastLoud: Boolean? = null
+    private var lastBands: List<Int> = emptyList()
+
+    private data class Wanted(val eq: Boolean, val bass: Boolean, val loud: Boolean, val bands: List<Int>)
+
+    private fun wanted(s: Settings): Wanted {
         val pure = s.hifiMode // Hi-Fi: ruta de audio pura, sin efectos
+        return Wanted(
+            eq = s.eqEnabled && !pure,
+            bass = s.eqEnabled && !pure && s.bassBoost > 0 && bass?.strengthSupported == true,
+            loud = !pure && loudnessGainMb > 0,
+            bands = s.eqBands,
+        )
+    }
+
+    private fun apply(s: Settings) {
+        val w = wanted(s)
+        val flips = (lastEq != null && w.eq != lastEq) || (lastBass != null && w.bass != lastBass) ||
+            (lastLoud != null && w.loud != lastLoud)
+        // Saltos grandes de ecualización (cambio de preset) también hacen click; los pasos del deslizador no
+        val bigJump = w.eq && lastBands.isNotEmpty() && w.bands.size == lastBands.size &&
+            w.bands.zip(lastBands).any { (a, b) -> kotlin.math.abs(a - b) > 300 }
+
+        if (flips || bigJump || ducking) {
+            scope.launch {
+                mutex.withLock {
+                    try {
+                        ducking = true
+                        ramp(to = 0f, millis = 120)
+                        applyNow(SettingsStore.state.value) // siempre los ajustes más recientes
+                        delay(60)
+                        ramp(to = 1f, millis = 250)
+                    } finally {
+                        duck = 1f
+                        ducking = false
+                        volumeHook?.invoke()
+                    }
+                }
+            }
+        } else {
+            applyNow(s)
+        }
+    }
+
+    private suspend fun ramp(to: Float, millis: Int) {
+        val from = duck
+        val steps = (millis / 10).coerceAtLeast(1)
+        for (i in 1..steps) {
+            val t = i / steps.toFloat()
+            // curva suave (seno) para que la bajada no se note
+            duck = from + (to - from) * (0.5f - 0.5f * kotlin.math.cos(Math.PI.toFloat() * t))
+            volumeHook?.invoke()
+            delay(10)
+        }
+        duck = to
+        volumeHook?.invoke()
+    }
+
+    private fun applyNow(s: Settings) {
+        val w = wanted(s)
         runCatching {
             loudness?.let { l ->
-                val on = !pure && loudnessGainMb > 0
-                if (on) l.setTargetGain(loudnessGainMb)
-                l.enabled = on
+                if (w.loud) l.setTargetGain(loudnessGainMb)
+                if (l.enabled != w.loud) l.enabled = w.loud
             }
         }
         runCatching {
             eq?.let { e ->
-                e.enabled = s.eqEnabled && !pure
-                if (s.eqEnabled && !pure) {
+                if (w.eq) {
                     val range = e.bandLevelRange
                     s.eqBands.forEachIndexed { i, level ->
                         if (i < e.numberOfBands) {
@@ -96,15 +173,19 @@ object AudioEffects {
                         }
                     }
                 }
+                if (e.enabled != w.eq) e.enabled = w.eq
             }
         }
         runCatching {
             bass?.let { b ->
-                val on = s.eqEnabled && !pure && s.bassBoost > 0 && b.strengthSupported
-                b.enabled = on
-                if (on) b.setStrength(s.bassBoost.coerceIn(0, 1000).toShort())
+                if (w.bass) b.setStrength(s.bassBoost.coerceIn(0, 1000).toShort())
+                if (b.enabled != w.bass) b.enabled = w.bass
             }
         }
+        lastEq = w.eq
+        lastBass = w.bass
+        lastLoud = w.loud
+        lastBands = w.bands
     }
 
     /** Niveles (mB) de una curva Stellar para las bandas de este dispositivo. */
@@ -119,8 +200,12 @@ object AudioEffects {
     fun levelsForDevicePreset(index: Int): List<Int> {
         val e = eq ?: return emptyList()
         return runCatching {
+            // Leer los niveles del preset sin aplicarlo en vivo (se aplicará con el anti-chasquido)
+            val before = (0 until e.numberOfBands).map { e.getBandLevel(it.toShort()) }
             e.usePreset(index.toShort())
-            (0 until e.numberOfBands).map { e.getBandLevel(it.toShort()).toInt() }
+            val levels = (0 until e.numberOfBands).map { e.getBandLevel(it.toShort()).toInt() }
+            before.forEachIndexed { i, lv -> e.setBandLevel(i.toShort(), lv) }
+            levels
         }.getOrDefault(emptyList())
     }
 
@@ -133,5 +218,9 @@ object AudioEffects {
         eq = null
         bass = null
         loudness = null
+        lastEq = null
+        lastBass = null
+        lastLoud = null
+        lastBands = emptyList()
     }
 }

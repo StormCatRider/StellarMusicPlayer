@@ -92,6 +92,8 @@ class PlaybackService : MediaLibraryService() {
     // ReplayGain
     private var replayGain = ReplayGainInfo(null, null)
     private var rgVolume = 1f
+    /** Volumen base (fundido × ReplayGain) antes del anti-chasquido. */
+    private var baseVolume = 1f
 
     // Bit-perfect
     private var lastBitPerfectRate = 0
@@ -109,6 +111,7 @@ class PlaybackService : MediaLibraryService() {
         audioSessionId = Util.generateAudioSessionIdV21(this)
         AudioEffects.attach(audioSessionId)
         player = createPlayer(SettingsStore.state.value.hifiMode)
+        AudioEffects.volumeHook = { player.volume = baseVolume * AudioEffects.duck }
 
         val openApp = PendingIntent.getActivity(
             this, 0,
@@ -163,6 +166,7 @@ class PlaybackService : MediaLibraryService() {
         saveSnapshot()
         scope.cancel()
         deviceCallback?.let { audioManager.unregisterAudioDeviceCallback(it) }
+        AudioEffects.volumeHook = null
         AudioEffects.release()
         session?.release()
         session = null
@@ -398,9 +402,18 @@ class PlaybackService : MediaLibraryService() {
                     if (remaining < cf) fade = min(fade, remaining.toFloat() / cf)
                 }
             }
-            val target = if (s.hifiMode) 1f else (fade.coerceIn(0f, 1f) * rgVolume)
-            if (abs(player.volume - target) > 0.01f) player.volume = target
-            delay(if (cf > 0 && player.isPlaying) 50 else 300)
+            val base = if (s.hifiMode) 1f else (fade.coerceIn(0f, 1f) * rgVolume)
+            baseVolume = base
+            // AudioEffects.duck baja el volumen un instante al cambiar efectos (evita chasquidos)
+            val target = base * AudioEffects.duck
+            if (abs(player.volume - target) > 0.005f) player.volume = target
+            delay(
+                when {
+                    AudioEffects.ducking -> 8
+                    cf > 0 && player.isPlaying -> 50
+                    else -> 300
+                }
+            )
         }
     }
 
