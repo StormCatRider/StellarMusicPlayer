@@ -310,7 +310,7 @@ fun FolderPickerDialog(onDismiss: () -> Unit) {
     fun isExcluded(path: String) = path in s.excludedFolders
     fun ancestorExcluded(path: String) = s.excludedFolders.any { ex -> path != ex && path.startsWith("$ex/") }
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Column(
             Modifier
                 .fillMaxSize()

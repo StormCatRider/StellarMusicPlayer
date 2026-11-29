@@ -408,7 +408,7 @@ private fun ThemeSwatch(
 @Composable
 private fun ThemePickerDialog(onEdit: (StellarPalette) -> Unit, onDismiss: () -> Unit) {
     val settings by SettingsStore.state.collectAsState()
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Column(
             Modifier
                 .fillMaxSize()
