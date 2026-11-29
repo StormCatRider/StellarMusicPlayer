@@ -40,7 +40,7 @@ No es para Play Store: se instala directo en el teléfono del dueño (por eso se
 |---|---|
 | Inicio (Home) | **Centro de la cruz** (reemplaza al reproductor como centro). Tiene un botón grande de Aleatorio, accesos rápidos, Daily Mix, escuchado recientemente, agregados recientemente, minutos de la semana y acceso al Wrapped |
 | Cruz | En Inicio: ↓ estando arriba abre Sonido, ↑ al llegar al final abre Biblioteca, ← abre Cola, → abre Favoritos. **Se regresa con el gesto contrario**: en Biblioteca, bajar el dedo estando hasta arriba (si hay detalle abierto, regresa un nivel); en Sonido, subir estando hasta abajo; en Cola deslizar →; en Favoritos deslizar ←. Usa `rememberEdgeSwipe` (overscroll con NestedScrollConnection) y `horizontalSwipe` |
-| Reproductor | Ahora es una capa que se abre desde el mini reproductor. Deslizar ↓ lo cierra y deslizar ←/→ cambia de canción |
+| Reproductor | Es una capa que se abre desde el mini reproductor. **Gestos (v1.4):** ← Cola, → Favoritos, ↑ Biblioteca, ↓ Inicio; el botón de la barra abre Sonido. Al abrir una pantalla desde la canción, el gesto contrario (o atrás) **regresa a la canción** (`returnToPlayer` en StellarRoot). Las canciones se cambian **solo con los botones** |
 | Daily Mix | Hasta 6 mixes diarios: "Tu mezcla del día", 3 por género, "Mix de <artista top>" y "Redescubre". Se generan con semilla del día y cambian a medianoche. Peso según reproducciones, saltos, favoritos y gatos |
 | Gatos 😺/😾 | 😺 = sale más seguido (×2.5). 😾 = sale menos (×0.25). 😾 dos veces = nunca. Un tercer toque lo regresa a normal. Se guarda en `TasteStore` |
 | Carpetas | En Ajustes se pueden incluir o excluir carpetas en árbol; excluir una carpeta excluye sus subcarpetas |
