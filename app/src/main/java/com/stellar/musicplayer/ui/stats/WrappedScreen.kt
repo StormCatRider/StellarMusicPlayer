@@ -98,12 +98,20 @@ fun WrappedScreen(onClose: () -> Unit) {
     val scope = rememberCoroutineScope()
     val progress = remember { Animatable(0f) }
 
-    // Avance automático cada 6 s (excepto en la última)
-    LaunchedEffect(pager.currentPage, s) {
+    // Avance automático cada 6 s (excepto en la última).
+    // Se basa en la página ya asentada y la animación corre fuera del efecto,
+    // así no se cancela a medio camino (antes se quedaba a la mitad).
+    LaunchedEffect(pager.settledPage, s) {
         progress.snapTo(0f)
-        if (s == null || pager.currentPage == pages - 1) return@LaunchedEffect
+        if (s == null || pager.settledPage == pages - 1) return@LaunchedEffect
         progress.animateTo(1f, tween(6000))
-        pager.animateScrollToPage(pager.currentPage + 1)
+        val next = pager.settledPage + 1
+        scope.launch { pager.animateScrollToPage(next) }
+    }
+
+    fun goTo(page: Int) {
+        if (pager.isScrollInProgress) return
+        scope.launch { pager.animateScrollToPage(page.coerceIn(0, pages - 1)) }
     }
 
     Box(
@@ -121,10 +129,7 @@ fun WrappedScreen(onClose: () -> Unit) {
                     .fillMaxSize()
                     .pointerInput(Unit) {
                         detectTapGestures { offset ->
-                            scope.launch {
-                                if (offset.x < size.width / 3f) pager.animateScrollToPage((pager.currentPage - 1).coerceAtLeast(0))
-                                else pager.animateScrollToPage((pager.currentPage + 1).coerceAtMost(pages - 1))
-                            }
+                            if (offset.x < size.width / 3f) goTo(pager.settledPage - 1) else goTo(pager.settledPage + 1)
                         }
                     },
             ) { page ->
@@ -155,8 +160,8 @@ fun WrappedScreen(onClose: () -> Unit) {
                     LinearProgressIndicator(
                         progress = {
                             when {
-                                i < pager.currentPage -> 1f
-                                i == pager.currentPage -> if (i == pages - 1) 1f else progress.value
+                                i < pager.settledPage -> 1f
+                                i == pager.settledPage -> if (i == pages - 1) 1f else progress.value
                                 else -> 0f
                             }
                         },
