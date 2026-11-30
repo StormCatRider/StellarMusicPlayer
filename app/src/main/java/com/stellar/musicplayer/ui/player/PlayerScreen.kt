@@ -106,6 +106,7 @@ import com.stellar.musicplayer.ui.components.Artwork
 import com.stellar.musicplayer.ui.components.HiResBadge
 import com.stellar.musicplayer.ui.components.musicBackground
 import com.stellar.musicplayer.ui.components.rememberCoverTint
+import com.stellar.musicplayer.ui.components.rememberGlowTint
 import com.stellar.musicplayer.ui.lyrics.LyricsEditorDialog
 import com.stellar.musicplayer.ui.tags.TagEditorDialog
 import kotlin.math.abs
@@ -130,6 +131,9 @@ fun PlayerScreen(
     val scheme = MaterialTheme.colorScheme
     val song = state.song
     val tint = rememberCoverTint(song)
+    // Halo de color detrás de la portada cuadrada (en "Sobrio" queda la sombra negra de siempre)
+    val glowTint = rememberGlowTint(tint)
+    val artHalo = if (settings.colorVividness != "sober" && glowTint != null) glowTint else Color.Black
     val close by rememberUpdatedState(onClose)
     val navigate by rememberUpdatedState(onNavigate)
 
@@ -242,7 +246,12 @@ fun PlayerScreen(
                                     Modifier
                                         .fillMaxWidth()
                                         .aspectRatio(1f)
-                                        .shadow(24.dp, RoundedCornerShape(12.dp))
+                                        .shadow(
+                                            if (settings.colorVividness == "neon") 32.dp else 24.dp,
+                                            RoundedCornerShape(12.dp),
+                                            ambientColor = artHalo,
+                                            spotColor = artHalo,
+                                        )
                                         .clickable { showLyrics = true },
                                     sizePx = 1024,
                                     corner = 12.dp,

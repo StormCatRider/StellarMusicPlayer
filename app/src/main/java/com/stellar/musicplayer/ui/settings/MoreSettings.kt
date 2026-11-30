@@ -78,6 +78,21 @@ fun AppearanceSettings() {
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
+    Text("Intensidad del color", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 6.dp)) {
+        SelectableChip("Sobrio", s.colorVividness == "sober") { SettingsStore.update { it.copy(colorVividness = "sober") } }
+        SelectableChip("Vivo", s.colorVividness == "vivid") { SettingsStore.update { it.copy(colorVividness = "vivid") } }
+        SelectableChip("Neón", s.colorVividness == "neon") { SettingsStore.update { it.copy(colorVividness = "neon") } }
+    }
+    Text(
+        when (s.colorVividness) {
+            "sober" -> "Tonos oscuros y discretos, como el Walkman original"
+            "neon" -> "Saturación al máximo y luz más intensa; el texto se sigue leyendo"
+            else -> "Fondo y luz con colores más fuertes, sin perder el estilo Walkman"
+        },
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
     Spacer(Modifier.height(8.dp))
     SwitchRow(
         "Fondo animado con la música",
@@ -138,7 +153,8 @@ fun AppearanceSettings() {
         }
         if (s.animatedColorMode == "tones") {
             Text(
-                "Graves = cálido · medios = color de portada · agudos = frío",
+                if (s.colorVividness == "sober") "Graves = cálido · medios = color de portada · agudos = frío"
+                else "Graves = tono más cálido de la portada · medios = portada · agudos = tono más frío",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
