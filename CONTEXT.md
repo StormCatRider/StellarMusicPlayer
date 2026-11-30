@@ -284,4 +284,4 @@ app/src/main/java/com/stellar/musicplayer/
 | 1.5.x | #7, #8, #9 | Arreglos: diálogos cortados ("Marcar línea"), Wrapped a la mitad, chasquido del EQ |
 | 1.6 | #10 | Widget compacto, botones de widget confiables, nombre correcto en el launcher |
 | 1.7 | #12 | Búsqueda en Inicio; controles de sincronizar letras arriba |
-| 1.8 | (pendiente) | Intensidad del color: Sobrio / Vivo / Neón para fondo y luz animada |
+| 1.8 | #13 | Intensidad del color: Sobrio / Vivo / Neón para fondo y luz animada |
