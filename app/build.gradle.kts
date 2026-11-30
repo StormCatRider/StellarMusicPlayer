@@ -12,8 +12,9 @@ android {
         applicationId = "com.stellar.musicplayer"
         minSdk = 29
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        // El workflow pasa -PappVersion=1.1.5 y -PappVersionCode=N; en Android Studio queda 1.0
+        versionCode = (project.findProperty("appVersionCode") as String?)?.toIntOrNull() ?: 1
+        versionName = (project.findProperty("appVersion") as String?) ?: "1.0"
     }
 
     buildTypes {

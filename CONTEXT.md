@@ -29,7 +29,7 @@
 - **Sin base de datos de terceros:** los ajustes van en SharedPreferences, las playlists son `.m3u` reales y las estadísticas usan SQLite nativo (`StatsDb`).
 - **GitHub Actions** (`.github/workflows/build-apk.yml`):
   - Corre `assembleDebug` con JDK 17 en **cada push a cualquier rama**.
-  - En `main` también publica `StellarMusicPlayer.apk` en **Releases** (tag `v1.0.<n>`).
+  - En `main` también publica `StellarMusicPlayer.apk` en **Releases**. El tag sigue la versión más alta publicada y sube el último número (v1.1.4 → v1.1.5); el APK lleva ese `versionName`.
   - **Así se verifica que compila** (en el entorno de Claude no hay Android SDK).
 - **Problemas del usuario en Android Studio (ya resueltos):**
   1. Android Studio 2026 trae **Java 25** → error "Unsupported class file major version 69". **Solución:** *Settings → Build Tools → Gradle → Gradle JDK* = 17 o 21.
@@ -284,4 +284,4 @@ app/src/main/java/com/stellar/musicplayer/
 | 1.5.x | #7, #8, #9 | Arreglos: diálogos cortados ("Marcar línea"), Wrapped a la mitad, chasquido del EQ |
 | 1.6 | #10 | Widget compacto, botones de widget confiables, nombre correcto en el launcher |
 | 1.7 | #12 | Búsqueda en Inicio; controles de sincronizar letras arriba |
-| 1.8 | #13 | Intensidad del color: Sobrio / Vivo / Neón para fondo y luz animada |
+| 1.1.5 (antes "1.8") | #13 | Intensidad del color: Sobrio / Vivo / Neón para fondo y luz animada |

@@ -21,10 +21,23 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      - name: Calcular versión
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Toma la versión más alta publicada (vX.Y.Z) y sube el último número: v1.1.4 -> v1.1.5
+          LAST=$(gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=100" --jq '.[].tag_name' \
+            | grep -E '^v[0-9]+\.[0-9]+(\.[0-9]+)?$' | grep -vx 'v1.0.30' | sort -V | tail -1)
+          LAST=${LAST:-v1.1.0}
+          IFS=. read -r MAJ MIN PAT <<< "${LAST#v}"
+          VERSION="${MAJ}.${MIN}.$(( ${PAT:-0} + 1 ))"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "Versión: $VERSION (anterior: $LAST)"
+
       - name: Compilar
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --stacktrace
+          ./gradlew assembleDebug --stacktrace -PappVersion="$VERSION" -PappVersionCode="${{ github.run_number }}"
           cp app/build/outputs/apk/debug/app-debug.apk StellarMusicPlayer.apk
 
       - name: Guardar APK como artefacto
@@ -38,7 +51,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v1.0.${{ github.run_number }}"
+          TAG="v${VERSION}"
+          # Limpieza única: v1.0.30 salió con la numeración vieja (es la misma versión que v1.1.5)
+          gh release delete v1.0.30 --cleanup-tag -y || true
           gh release create "$TAG" StellarMusicPlayer.apk \
             --title "Stellar Music Player $TAG" \
             --notes "APK compilado automáticamente desde ${GITHUB_SHA::7}. Descarga StellarMusicPlayer.apk e instálalo en tu teléfono." \
