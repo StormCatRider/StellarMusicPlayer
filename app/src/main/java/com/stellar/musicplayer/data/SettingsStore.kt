@@ -57,6 +57,8 @@ data class Settings(
     val themedIcon: Boolean = true,
     /** Cómo se elige el color de la portada: "vivid" (más vivo), "dominant" (más presente), "soft" (más suave). */
     val coverColorMode: String = "vivid",
+    /** Intensidad del color del fondo y la luz: "sober" (sobrio), "vivid" (vivo), "neon" (neón). */
+    val colorVividness: String = "vivid",
 )
 
 data class PlaybackSnapshot(
@@ -129,6 +131,7 @@ object SettingsStore {
             showOnLockScreen = prefs.getBoolean("showOnLockScreen", d.showOnLockScreen),
             themedIcon = prefs.getBoolean("themedIcon", d.themedIcon),
             coverColorMode = prefs.getString("coverColorMode", d.coverColorMode) ?: d.coverColorMode,
+            colorVividness = prefs.getString("colorVividness", d.colorVividness) ?: d.colorVividness,
         )
     }
 
@@ -163,6 +166,7 @@ object SettingsStore {
             .putBoolean("showOnLockScreen", s.showOnLockScreen)
             .putBoolean("themedIcon", s.themedIcon)
             .putString("coverColorMode", s.coverColorMode)
+            .putString("colorVividness", s.colorVividness)
             .apply()
     }
 

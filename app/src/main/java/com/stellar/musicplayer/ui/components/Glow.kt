@@ -22,7 +22,14 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import android.content.Context
+import kotlin.math.atan2
+import kotlin.math.cos
 import kotlin.math.exp
+import kotlin.math.pow
+import kotlin.math.sin
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.toArgb
+import androidx.core.graphics.ColorUtils
 import com.stellar.musicplayer.data.CoverColor
 import com.stellar.musicplayer.data.Settings
 import com.stellar.musicplayer.data.SettingsStore
@@ -147,12 +154,22 @@ fun rememberCoverTint(song: Song?): Color? {
 private val Warm = Color(0xFFFF4D2E)
 private val Cool = Color(0xFF2EC8FF)
 
-/** Color del brillo según el modo elegido. */
-fun glowColor(mode: String, pulse: AudioPulse, cover: Color, theme: Color): Color = when (mode) {
+/** Matiz que buscan los graves (rojo-naranja) y los agudos (azul cian), en grados. */
+private const val WarmHue = 15f
+private const val CoolHue = 200f
+
+/** Gira [hue] hacia [target] por el camino corto, como máximo [maxDeg] grados. */
+private fun rotateToward(hue: Float, target: Float, maxDeg: Float): Float {
+    val d = ((target - hue + 540f) % 360f) - 180f
+    return (hue + d.coerceIn(-maxDeg, maxDeg) + 360f) % 360f
+}
+
+/** Color del brillo según el modo elegido. [level] = intensidad del color ("sober", "vivid", "neon"). */
+fun glowColor(mode: String, pulse: AudioPulse, cover: Color, theme: Color, level: String = "sober"): Color = when (mode) {
     "cover" -> cover
     "theme" -> theme
-    else -> {
-        // Graves = cálido, medios = portada, agudos = frío
+    else -> if (level == "sober") {
+        // Sobrio (como antes): graves = cálido, medios = portada, agudos = frío, mezclados en RGB
         val wl = pulse.low + 0.05f
         val wm = pulse.mid + 0.05f
         val wh = pulse.high + 0.05f
@@ -162,26 +179,58 @@ fun glowColor(mode: String, pulse: AudioPulse, cover: Color, theme: Color): Colo
             green = (Warm.green * wl + cover.green * wm + Cool.green * wh) / t,
             blue = (Warm.blue * wl + cover.blue * wm + Cool.blue * wh) / t,
         )
+    } else {
+        // Vivo / neón: los tonos son vecinos de la portada (graves = más cálido, agudos = más frío)
+        // y se mezclan por matiz, así nunca se vuelven grises.
+        val hsl = FloatArray(3)
+        ColorUtils.colorToHSL(cover.toArgb(), hsl)
+        val span = if (level == "neon") 55f else 40f
+        val hues = floatArrayOf(rotateToward(hsl[0], WarmHue, span), hsl[0], rotateToward(hsl[0], CoolHue, span))
+        val ws = floatArrayOf(pulse.low + 0.05f, pulse.mid + 0.05f, pulse.high + 0.05f)
+        var x = 0f; var y = 0f
+        for (i in 0..2) {
+            val r = Math.toRadians(hues[i].toDouble())
+            x += ws[i] * cos(r).toFloat(); y += ws[i] * sin(r).toFloat()
+        }
+        hsl[0] = ((Math.toDegrees(atan2(y, x).toDouble()).toFloat()) + 360f) % 360f
+        Color(ColorUtils.HSLToColor(hsl))
     }
 }
 
 private fun intensity(pulse: AudioPulse, settings: Settings): Float =
     (pulse.intensity * settings.glowIntensity).coerceIn(0f, 1f)
 
-private fun DrawScope.drawEdges(color: Color, inten: Float, maxWidthPx: Float) {
+/** Curva de la luz: en vivo/neón los valores medios brillan más, pero apagado sigue siendo 0. */
+private fun lightCurve(inten: Float, level: String): Float = when (level) {
+    "neon" -> inten.pow(0.55f)
+    "vivid" -> inten.pow(0.75f)
+    else -> inten
+}
+
+private fun DrawScope.drawEdges(color: Color, inten: Float, maxWidthPx: Float, blend: BlendMode = BlendMode.SrcOver) {
     val w = maxWidthPx * (0.35f + 0.65f * inten)
     val c = color.copy(alpha = (0.95f * inten).coerceIn(0f, 1f))
     val t = Color.Transparent
-    drawRect(Brush.verticalGradient(listOf(c, t), startY = 0f, endY = w), size = Size(size.width, w))
+    drawRect(Brush.verticalGradient(listOf(c, t), startY = 0f, endY = w), size = Size(size.width, w), blendMode = blend)
     drawRect(
         Brush.verticalGradient(listOf(t, c), startY = size.height - w, endY = size.height),
-        topLeft = Offset(0f, size.height - w), size = Size(size.width, w),
+        topLeft = Offset(0f, size.height - w), size = Size(size.width, w), blendMode = blend,
     )
-    drawRect(Brush.horizontalGradient(listOf(c, t), startX = 0f, endX = w), size = Size(w, size.height))
+    drawRect(Brush.horizontalGradient(listOf(c, t), startX = 0f, endX = w), size = Size(w, size.height), blendMode = blend)
     drawRect(
         Brush.horizontalGradient(listOf(t, c), startX = size.width - w, endX = size.width),
-        topLeft = Offset(size.width - w, 0f), size = Size(w, size.height),
+        topLeft = Offset(size.width - w, 0f), size = Size(w, size.height), blendMode = blend,
     )
+}
+
+/** Color de luz (bordes, halo de la portada, vinilo) según la intensidad del color elegida. */
+@Composable
+fun rememberGlowTint(tint: Color?): Color? {
+    val isDark = LocalStellarPalette.current.isDark
+    val level = SettingsStore.state.collectAsState().value.colorVividness
+    return remember(tint, isDark, level) {
+        tint?.let { Color(CoverColor.glow(it.toArgb(), isDark, level)) }
+    }
 }
 
 /**
@@ -192,34 +241,56 @@ private fun DrawScope.drawEdges(color: Color, inten: Float, maxWidthPx: Float) {
 fun Modifier.musicBackground(tint: Color?, allowFill: Boolean = true): Modifier {
     val settings by SettingsStore.state.collectAsState()
     val pulse = LocalAudioPulse.current
+    val isDark = LocalStellarPalette.current.isDark
     val bg = MaterialTheme.colorScheme.background
     val primary = MaterialTheme.colorScheme.primary
     val animated = settings.animatedBg && !settings.hifiMode
-    val cover = tint ?: primary
-    val staticTop = if (settings.coverTint && tint != null) tint else bg
+    val level = settings.colorVividness
+    val sober = level == "sober"
+    val neon = level == "neon"
+    val cover = rememberGlowTint(tint) ?: primary
+    val staticTint = remember(tint, isDark, level) {
+        tint?.let { Color(CoverColor.background(it.toArgb(), isDark, level)) }
+    }
+    val staticTop = if (settings.coverTint && staticTint != null) staticTint else bg
+    val staticStop = when (level) { "neon" -> 0.95f; "vivid" -> 0.88f; else -> 0.8f }
     val edgePx = with(androidx.compose.ui.platform.LocalDensity.current) { 34.dp.toPx() }
+    // En tema oscuro la luz se suma como luz real (Screen); en tema claro se pinta normal.
+    val edgeBlend = if (!sober && isDark) BlendMode.Screen else BlendMode.SrcOver
 
     return this.drawWithContent {
         if (allowFill) {
             drawRect(bg)
             if (animated && settings.glowFill) {
-                val inten = intensity(pulse, settings)
-                val c = glowColor(settings.animatedColorMode, pulse, cover, primary)
-                drawRect(Brush.verticalGradient(0f to c.copy(alpha = (0.35f + 0.55f * inten).coerceAtMost(1f)), 0.85f to bg))
+                val inten = lightCurve(intensity(pulse, settings), level)
+                val raw = glowColor(settings.animatedColorMode, pulse, cover, primary, level)
+                // Lleva texto encima: se aviva, pero con la luminancia limitada para que se lea
+                val c = if (sober) raw else Color(CoverColor.background(raw.toArgb(), isDark, level, strong = true))
+                val (base, gain, stop, radial) = when (level) {
+                    "neon" -> floatArrayOf(0.55f, 0.45f, 1.0f, 0.8f)
+                    "vivid" -> floatArrayOf(0.45f, 0.50f, 0.92f, 0.65f)
+                    else -> floatArrayOf(0.35f, 0.55f, 0.85f, 0.5f)
+                }
+                drawRect(Brush.verticalGradient(0f to c.copy(alpha = (base + gain * inten).coerceAtMost(1f)), stop to bg))
                 drawRect(
                     Brush.radialGradient(
-                        listOf(c.copy(alpha = 0.5f * inten), Color.Transparent),
+                        listOf(c.copy(alpha = (radial * inten).coerceAtMost(1f)), Color.Transparent),
                         center = Offset(size.width / 2, size.height),
-                        radius = size.width * 1.1f,
+                        radius = size.width * (if (neon) 1.3f else 1.1f),
                     )
                 )
             } else {
-                drawRect(Brush.verticalGradient(0f to staticTop, 0.8f to bg))
+                drawRect(Brush.verticalGradient(0f to staticTop, staticStop to bg))
             }
         }
         drawContent()
         if (animated && settings.glowEdges) {
-            drawEdges(glowColor(settings.animatedColorMode, pulse, cover, primary), intensity(pulse, settings), edgePx)
+            drawEdges(
+                glowColor(settings.animatedColorMode, pulse, cover, primary, level),
+                lightCurve(intensity(pulse, settings), level),
+                edgePx,
+                edgeBlend,
+            )
         }
     }
 }

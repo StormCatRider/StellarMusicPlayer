@@ -149,6 +149,12 @@
   - Más presente (Dominant).
   - Más suave (Muted).
   - El brillo se limita: ≤40 % en temas oscuros y ≥72 % en claros.
+- **Intensidad del color** (`colorVividness`): **Sobrio** (como antes), **Vivo** (por defecto) y **Neón**.
+  - Hay dos colores: uno para el fondo con texto (`CoverColor.background`, luminancia limitada para que se lea) y otro solo para la luz (`CoverColor.glow`, más saturado y brillante).
+  - Los grises de la portada no se avivan (no inventan color).
+  - En Vivo/Neón: luz de bordes con mezcla Screen en temas oscuros, curva de brillo más alta en valores medios, halo de color detrás de la portada cuadrada (sombra con `spotColor`) y vinilo más brillante.
+  - Modo "según tonos" en Vivo/Neón: graves y agudos son el tono de la portada girado hacia cálido/frío (40°/55°) y se mezclan por matiz, no en RGB (antes rojo + cian daba gris).
+  - El mini reproductor se queda siempre en Sobrio.
 - **Fondo:** degradado del color de la portada.
 - **Fondo animado** (opcional):
   - Estilos combinables: **Respiración** (por defecto), **Pulso suave en golpes** y **Ola de color**.
@@ -278,3 +284,4 @@ app/src/main/java/com/stellar/musicplayer/
 | 1.5.x | #7, #8, #9 | Arreglos: diálogos cortados ("Marcar línea"), Wrapped a la mitad, chasquido del EQ |
 | 1.6 | #10 | Widget compacto, botones de widget confiables, nombre correcto en el launcher |
 | 1.7 | #12 | Búsqueda en Inicio; controles de sincronizar letras arriba |
+| 1.8 | (pendiente) | Intensidad del color: Sobrio / Vivo / Neón para fondo y luz animada |

@@ -39,6 +39,7 @@ import com.stellar.musicplayer.data.Song
 import com.stellar.musicplayer.ui.components.Artwork
 import com.stellar.musicplayer.ui.components.LocalAudioPulse
 import com.stellar.musicplayer.ui.components.glowColor
+import com.stellar.musicplayer.ui.components.rememberGlowTint
 
 /**
  * Portada en forma de vinilo: gira mientras suena, brilla con el color de la portada
@@ -49,7 +50,8 @@ fun VinylDisc(song: Song?, isPlaying: Boolean, tint: Color?, modifier: Modifier 
     val settings by SettingsStore.state.collectAsState()
     val pulse = LocalAudioPulse.current
     val primary = MaterialTheme.colorScheme.primary
-    val cover = tint ?: primary
+    val level = settings.colorVividness
+    val cover = rememberGlowTint(tint) ?: primary
     val animated = settings.animatedBg && !settings.hifiMode
 
     var angle by remember { mutableFloatStateOf(0f) }
@@ -71,8 +73,8 @@ fun VinylDisc(song: Song?, isPlaying: Boolean, tint: Color?, modifier: Modifier 
         Canvas(Modifier.fillMaxSize()) {
             val inten = if (animated) {
                 (0.2f + 0.8f * pulse.intensity) * settings.glowIntensity
-            } else 0.35f
-            val c = if (animated) glowColor(settings.animatedColorMode, pulse, cover, primary) else cover
+            } else when (level) { "neon" -> 0.6f; "vivid" -> 0.48f; else -> 0.35f }
+            val c = if (animated) glowColor(settings.animatedColorMode, pulse, cover, primary, level) else cover
             drawCircle(
                 Brush.radialGradient(
                     0.55f to c.copy(alpha = 0.9f * inten),
