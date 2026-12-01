@@ -111,6 +111,7 @@ class PlaybackService : MediaLibraryService() {
         audioSessionId = Util.generateAudioSessionIdV21(this)
         AudioEffects.attach(audioSessionId)
         player = createPlayer(SettingsStore.state.value.hifiMode)
+        QueueOrder.player = player
         AudioEffects.volumeHook = { player.volume = baseVolume * AudioEffects.duck }
 
         val openApp = PendingIntent.getActivity(
@@ -167,6 +168,7 @@ class PlaybackService : MediaLibraryService() {
         scope.cancel()
         deviceCallback?.let { audioManager.unregisterAudioDeviceCallback(it) }
         AudioEffects.volumeHook = null
+        QueueOrder.player = null
         AudioEffects.release()
         session?.release()
         session = null
@@ -225,12 +227,14 @@ class PlaybackService : MediaLibraryService() {
         if (items.isNotEmpty()) {
             fresh.setMediaItems(items, index, position)
             fresh.shuffleModeEnabled = shuffle
+            QueueOrder.copyShuffle(old, fresh) // mismo orden aleatorio que antes
             fresh.repeatMode = repeat
             fresh.prepare()
             fresh.playWhenReady = playWhenReady
         }
         session?.player = fresh
         player = fresh
+        QueueOrder.player = fresh
         old.release()
     }
 

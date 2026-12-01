@@ -4,7 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.stellar.musicplayer.data.Mix
+import com.stellar.musicplayer.data.SettingsStore
 import com.stellar.musicplayer.data.TasteStore
 import com.stellar.musicplayer.ui.PlayerViewModel
 import com.stellar.musicplayer.ui.components.MiniPlayer
@@ -31,6 +32,7 @@ import com.stellar.musicplayer.ui.components.SongRow
 fun MixScreen(mix: Mix, vm: PlayerViewModel, onBack: () -> Unit, onOpenPlayer: () -> Unit) {
     val player by vm.state.collectAsState()
     val taste by TasteStore.prefsFlow.collectAsState()
+    val showReasons = SettingsStore.state.collectAsState().value.showMixReasons
     Column(
         Modifier
             .fillMaxSize()
@@ -49,11 +51,12 @@ fun MixScreen(mix: Mix, vm: PlayerViewModel, onBack: () -> Unit, onOpenPlayer: (
                 SongRow(
                     s, vm, isCurrent = s.id == player.song?.id,
                     onClick = { vm.playSongs(mix.songs, i); onOpenPlayer() },
+                    note = if (showReasons) mix.reasons[s.id]?.let { "¿Por qué? $it" } else null,
                     trailing = {
                         val pref = taste[s.path] ?: TasteStore.NORMAL
                         if (pref != TasteStore.NORMAL) {
-                            Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) {
-                                Text(if (pref > 0) "😺" else "😾")
+                            Box(Modifier.padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
+                                Text(TasteStore.label(pref), style = MaterialTheme.typography.labelMedium)
                             }
                         }
                     },

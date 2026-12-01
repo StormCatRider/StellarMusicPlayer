@@ -1,6 +1,7 @@
 package com.stellar.musicplayer
 
 import android.app.Application
+import com.stellar.musicplayer.data.AdaptiveColors
 import com.stellar.musicplayer.data.MusicRepository
 import com.stellar.musicplayer.data.PlaylistStore
 import com.stellar.musicplayer.data.SettingsStore
@@ -15,5 +16,6 @@ class StellarApp : Application() {
         MusicRepository.init(this)
         StatsDb.init(this)
         TasteStore.init(this)
+        AdaptiveColors.init(this)
     }
 }

@@ -40,12 +40,15 @@ data class Settings(
     val coverStyle: String = "square",
     /** Fondo animado con la música. */
     val animatedBg: Boolean = false,
-    /** "tones" (graves/medios/agudos), "cover" o "theme" */
+    /** "tones" (graves/medios/agudos), "cover", "theme" o "adaptive" (Adaptativa: zonas de la portada, tipo Govee) */
     val animatedColorMode: String = "tones",
     val glowFill: Boolean = true,
     val glowEdges: Boolean = true,
     val glowIntensity: Float = 0.8f,
-    /** Estilos combinables: "breath" (respiración), "beat" (pulso suave en golpes), "wave" (ola de color). */
+    /**
+     * Estilos combinables: "breath" (respiración), "beat" (pulso suave en golpes), "wave" (ola de color),
+     * "still" (fijo) y "race" (carrera: los colores recorren el borde; solo en Adaptativa).
+     */
     val glowStyles: Set<String> = setOf("breath"),
     /** 0 = muy suave · 1 = reactivo */
     val glowSmoothness: Float = 0.3f,
@@ -59,6 +62,20 @@ data class Settings(
     val coverColorMode: String = "vivid",
     /** Intensidad del color del fondo y la luz: "sober" (sobrio), "vivid" (vivo), "neon" (neón). */
     val colorVividness: String = "vivid",
+    /** Adaptativa: "soft" (difuminado suave) o "led" (LEDs neón con segmentos visibles). */
+    val adaptiveLook: String = "soft",
+    /** Adaptativa: zonas de color por lado de la portada (3..16). */
+    val adaptiveZones: Int = 8,
+    /** Adaptativa: tamaño del halo y de la luz (0..1). */
+    val adaptiveSize: Float = 0.55f,
+    /** Adaptativa: velocidad de la carrera (0..1). */
+    val adaptiveSpeed: Float = 0.5f,
+    /** Adaptativa: halo alrededor de la portada / vinilo. */
+    val glowHalo: Boolean = true,
+    /** Adaptativa: solo encender la luz mientras el teléfono carga (ahorro de batería). */
+    val glowOnlyCharging: Boolean = false,
+    /** Mixes: mostrar "¿Por qué esta canción?" debajo de cada canción. */
+    val showMixReasons: Boolean = false,
 )
 
 data class PlaybackSnapshot(
@@ -132,6 +149,13 @@ object SettingsStore {
             themedIcon = prefs.getBoolean("themedIcon", d.themedIcon),
             coverColorMode = prefs.getString("coverColorMode", d.coverColorMode) ?: d.coverColorMode,
             colorVividness = prefs.getString("colorVividness", d.colorVividness) ?: d.colorVividness,
+            adaptiveLook = prefs.getString("adaptiveLook", d.adaptiveLook) ?: d.adaptiveLook,
+            adaptiveZones = prefs.getInt("adaptiveZones", d.adaptiveZones).coerceIn(3, 16),
+            adaptiveSize = prefs.getFloat("adaptiveSize", d.adaptiveSize),
+            adaptiveSpeed = prefs.getFloat("adaptiveSpeed", d.adaptiveSpeed),
+            glowHalo = prefs.getBoolean("glowHalo", d.glowHalo),
+            glowOnlyCharging = prefs.getBoolean("glowOnlyCharging", d.glowOnlyCharging),
+            showMixReasons = prefs.getBoolean("showMixReasons", d.showMixReasons),
         )
     }
 
@@ -167,6 +191,13 @@ object SettingsStore {
             .putBoolean("themedIcon", s.themedIcon)
             .putString("coverColorMode", s.coverColorMode)
             .putString("colorVividness", s.colorVividness)
+            .putString("adaptiveLook", s.adaptiveLook)
+            .putInt("adaptiveZones", s.adaptiveZones)
+            .putFloat("adaptiveSize", s.adaptiveSize)
+            .putFloat("adaptiveSpeed", s.adaptiveSpeed)
+            .putBoolean("glowHalo", s.glowHalo)
+            .putBoolean("glowOnlyCharging", s.glowOnlyCharging)
+            .putBoolean("showMixReasons", s.showMixReasons)
             .apply()
     }
 

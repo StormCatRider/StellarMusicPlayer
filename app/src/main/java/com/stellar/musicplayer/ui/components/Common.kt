@@ -230,6 +230,8 @@ fun SongRow(
     onClick: () -> Unit,
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
+    /** Línea extra debajo (p. ej. "¿Por qué esta canción?" en los mixes). */
+    note: String? = null,
 ) {
     var menu by remember { mutableStateOf(false) }
     var playlistDialog by remember { mutableStateOf(false) }
@@ -261,6 +263,14 @@ fun SongRow(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            if (note != null) {
+                Text(
+                    note,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
         }
         if (trailing != null) trailing()
         Box {
@@ -272,7 +282,7 @@ fun SongRow(
                     onClick = { vm.playNext(listOf(song)); menu = false },
                 )
                 DropdownMenuItem(
-                    text = { Text("Añadir a la cola") },
+                    text = { Text("Añadir al final de la cola") },
                     leadingIcon = { Icon(Icons.AutoMirrored.Rounded.QueueMusic, null) },
                     onClick = { vm.addToQueue(listOf(song)); menu = false },
                 )

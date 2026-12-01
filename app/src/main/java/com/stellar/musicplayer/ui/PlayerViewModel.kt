@@ -10,6 +10,7 @@ import androidx.media3.session.SessionToken
 import com.stellar.musicplayer.data.MusicRepository
 import com.stellar.musicplayer.data.Song
 import com.stellar.musicplayer.playback.PlaybackService
+import com.stellar.musicplayer.playback.QueueOrder
 import com.stellar.musicplayer.playback.songId
 import com.stellar.musicplayer.playback.toMediaItem
 import kotlinx.coroutines.delay
@@ -20,7 +21,8 @@ import kotlinx.coroutines.guava.await
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
-data class QueueEntry(val index: Int, val song: Song)
+/** [index] = índice del MediaItem en la lista; [position] = lugar en el orden REAL de reproducción. */
+data class QueueEntry(val index: Int, val song: Song, val position: Int = index)
 
 data class PlayerUiState(
     val connected: Boolean = false,
@@ -30,9 +32,13 @@ data class PlayerUiState(
     val durationMs: Long = 0,
     val shuffle: Boolean = false,
     val repeatMode: Int = Player.REPEAT_MODE_OFF,
+    /** La cola en el orden en que va a sonar (respeta el aleatorio). */
     val queue: List<QueueEntry> = emptyList(),
+    /** Índice del MediaItem actual. */
     val queueIndex: Int = 0,
     val queueSize: Int = 0,
+    /** Lugar de la canción actual en el orden de reproducción. */
+    val queuePosition: Int = 0,
 )
 
 /** Puente entre la UI y el servicio, a través de un MediaController. */
@@ -44,7 +50,11 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
 
     private val listener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
-            refresh(rebuildQueue = events.contains(Player.EVENT_TIMELINE_CHANGED))
+            refresh(
+                rebuildQueue = events.containsAny(
+                    Player.EVENT_TIMELINE_CHANGED, Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED,
+                )
+            )
         }
     }
 
@@ -77,8 +87,9 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     private fun refresh(rebuildQueue: Boolean) {
         val c = controller ?: return
         val queue = if (rebuildQueue) {
-            (0 until c.mediaItemCount).mapNotNull { i ->
-                MusicRepository.songById(c.getMediaItemAt(i).songId())?.let { QueueEntry(i, it) }
+            // Orden real: con aleatorio, el que dicta el timeline (no el de la lista)
+            QueueOrder.playOrder(c.currentTimeline, c.shuffleModeEnabled).mapIndexedNotNull { pos, i ->
+                MusicRepository.songById(c.getMediaItemAt(i).songId())?.let { QueueEntry(i, it, pos) }
             }
         } else _state.value.queue
         _state.value = PlayerUiState(
@@ -92,6 +103,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
             queue = queue,
             queueIndex = c.currentMediaItemIndex,
             queueSize = c.mediaItemCount,
+            queuePosition = queue.firstOrNull { it.index == c.currentMediaItemIndex }?.position ?: c.currentMediaItemIndex,
         )
     }
 
@@ -141,16 +153,20 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         c.play()
     }
 
+    /** Justo después de la canción actual (también con aleatorio activado). */
     fun playNext(songs: List<Song>) {
         val c = controller ?: return
         if (c.mediaItemCount == 0) return playSongs(songs)
-        c.addMediaItems(c.currentMediaItemIndex + 1, songs.map { it.toMediaItem() })
+        val items = songs.map { it.toMediaItem() }
+        if (!QueueOrder.playNext(items)) c.addMediaItems(c.currentMediaItemIndex + 1, items)
     }
 
+    /** Al final de la cola real (también con aleatorio activado). */
     fun addToQueue(songs: List<Song>) {
         val c = controller ?: return
         if (c.mediaItemCount == 0) return playSongs(songs)
-        c.addMediaItems(songs.map { it.toMediaItem() })
+        val items = songs.map { it.toMediaItem() }
+        if (!QueueOrder.addToEnd(items)) c.addMediaItems(items)
     }
 
     fun jumpTo(index: Int) {
@@ -162,12 +178,21 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun removeFromQueue(index: Int) { controller?.removeMediaItem(index) }
+    /** Quita la canción en la [position] del orden real. Devuelve lo necesario para deshacer. */
+    fun removeFromQueue(position: Int): QueueOrder.Removed? {
+        QueueOrder.remove(position)?.let { return it }
+        // Respaldo si no hay acceso directo al reproductor (sin aleatorio el orden = la lista)
+        _state.value.queue.getOrNull(position)?.let { controller?.removeMediaItem(it.index) }
+        return null
+    }
 
+    fun undoRemove(r: QueueOrder.Removed) = QueueOrder.undo(r)
+
+    /** Mueve de la posición [from] a [to] en el orden real de reproducción. */
     fun moveInQueue(from: Int, to: Int) {
         val c = controller ?: return
         if (to !in 0 until c.mediaItemCount) return
-        c.moveMediaItem(from, to)
+        if (!QueueOrder.move(from, to) && !c.shuffleModeEnabled) c.moveMediaItem(from, to)
     }
 
     fun clearQueue() { controller?.clearMediaItems() }

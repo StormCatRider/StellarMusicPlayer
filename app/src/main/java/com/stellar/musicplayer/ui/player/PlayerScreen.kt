@@ -10,6 +10,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
@@ -104,6 +105,8 @@ import com.stellar.musicplayer.ui.PlayerViewModel
 import com.stellar.musicplayer.ui.components.AddToPlaylistDialog
 import com.stellar.musicplayer.ui.components.Artwork
 import com.stellar.musicplayer.ui.components.HiResBadge
+import com.stellar.musicplayer.ui.components.adaptiveHalo
+import com.stellar.musicplayer.ui.components.adaptiveOn
 import com.stellar.musicplayer.ui.components.musicBackground
 import com.stellar.musicplayer.ui.components.rememberCoverTint
 import com.stellar.musicplayer.ui.components.rememberGlowTint
@@ -246,11 +249,15 @@ fun PlayerScreen(
                                     Modifier
                                         .fillMaxWidth()
                                         .aspectRatio(1f)
-                                        .shadow(
-                                            if (settings.colorVividness == "neon") 32.dp else 24.dp,
-                                            RoundedCornerShape(12.dp),
-                                            ambientColor = artHalo,
-                                            spotColor = artHalo,
+                                        .then(
+                                            // Adaptativa: halo por zonas (tipo Govee); si no, la sombra de color de siempre
+                                            if (settings.adaptiveOn() && settings.glowHalo) Modifier.adaptiveHalo(12.dp)
+                                            else Modifier.shadow(
+                                                if (settings.colorVividness == "neon") 32.dp else 24.dp,
+                                                RoundedCornerShape(12.dp),
+                                                ambientColor = artHalo,
+                                                spotColor = artHalo,
+                                            )
                                         )
                                         .clickable { showLyrics = true },
                                     sizePx = 1024,
@@ -281,12 +288,18 @@ fun PlayerScreen(
             val fav = song.path in settings.favorites
             val pref = taste[song.path] ?: TasteStore.NORMAL
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                CatButton("😾", active = pref <= TasteStore.LESS, double = pref == TasteStore.NEVER) {
-                    when (TasteStore.angry(song)) {
-                        TasteStore.LESS -> Toast.makeText(context, "😾 Saldrá menos en tus mixes", Toast.LENGTH_SHORT).show()
-                        TasteStore.NEVER -> Toast.makeText(context, "😾😾 Ya no saldrá en tus mixes", Toast.LENGTH_SHORT).show()
-                        else -> Toast.makeText(context, "Preferencia normal", Toast.LENGTH_SHORT).show()
+                val resetCat = {
+                    TasteStore.reset(song)
+                    Toast.makeText(context, "Preferencia normal", Toast.LENGTH_SHORT).show()
+                }
+                CatButton("😾", level = if (pref < 0) -pref else 0, never = pref <= TasteStore.NEVER, onLongClick = resetCat) {
+                    val next = TasteStore.angry(song)
+                    val msg = when {
+                        next <= TasteStore.NEVER -> "😾 al máximo: ya no saldrá en tus mixes"
+                        next < 0 -> "${TasteStore.label(next)} Saldrá menos en tus mixes"
+                        else -> "Preferencia normal"
                     }
+                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                 }
                 IconButton(onClick = { SettingsStore.toggleFavorite(song) }) {
                     Icon(
@@ -295,14 +308,18 @@ fun PlayerScreen(
                         tint = if (fav) scheme.primary else scheme.onSurfaceVariant,
                     )
                 }
-                CatButton("😺", active = pref == TasteStore.MORE) {
-                    if (TasteStore.happy(song) == TasteStore.MORE) {
-                        Toast.makeText(context, "😺 Saldrá más seguido en tus mixes", Toast.LENGTH_SHORT).show()
+                CatButton("😺", level = if (pref > 0) pref else 0, onLongClick = resetCat) {
+                    val next = TasteStore.happy(song)
+                    val msg = when {
+                        next >= TasteStore.MAX -> "😺×${TasteStore.MAX} Recomendación al máximo"
+                        next > 0 -> "${TasteStore.label(next)} Saldrá más seguido en tus mixes"
+                        else -> "Preferencia normal"
                     }
+                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                 }
                 Spacer(Modifier.weight(1f))
                 Text(
-                    "${state.queueIndex + 1}/${state.queueSize}",
+                    "${state.queuePosition + 1}/${state.queueSize}",
                     style = MaterialTheme.typography.labelMedium,
                     color = scheme.onSurfaceVariant,
                 )
@@ -378,19 +395,38 @@ fun PlayerScreen(
     }
 }
 
-/** Botón con emoji de gato (😺 más / 😾 menos en los Daily Mix). */
+/**
+ * Botón con emoji de gato (😺 más / 😾 menos en los Daily Mix).
+ * Cada toque suma un nivel (hasta 5): el gato crece, se ilumina más y muestra ×N.
+ * Pulsación larga = regresar a normal.
+ */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun CatButton(emoji: String, active: Boolean, double: Boolean = false, onClick: () -> Unit) {
+private fun CatButton(emoji: String, level: Int, never: Boolean = false, onLongClick: () -> Unit, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
+    val strength = level / TasteStore.MAX.toFloat()
     Box(
         Modifier
-            .size(44.dp)
+            .size(48.dp)
             .clip(CircleShape)
-            .background(if (active) scheme.primary.copy(alpha = 0.25f) else Color.Transparent)
-            .clickable(onClick = onClick),
+            .background(if (level > 0) scheme.primary.copy(alpha = 0.15f + 0.35f * strength) else Color.Transparent)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
         contentAlignment = Alignment.Center,
     ) {
-        Text(if (double) "$emoji$emoji" else emoji, fontSize = if (double) 14.sp else 22.sp)
+        Text(emoji, fontSize = (20 + 6 * strength).sp)
+        if (level > 1 || never) {
+            Text(
+                if (never) "∅" else "×$level",
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                color = scheme.onPrimary,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .clip(CircleShape)
+                    .background(scheme.primary)
+                    .padding(horizontal = 4.dp),
+            )
+        }
     }
 }
 
