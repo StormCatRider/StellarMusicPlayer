@@ -1,7 +1,7 @@
 # CONTEXT.md — Stellar Music Player
 
 > **Para chats nuevos:** adjunta este archivo al inicio para continuar el proyecto sin repetir todo.
-> Última actualización: 28 nov 2026 · Versión **1.6** · Todo está en `main` (PR #1 a #10 ya con merge).
+> Última actualización: 1 dic 2026 · Rama `feature/adaptativa-cola-gatos` (Adaptativa, gatos ×5, cola real, EQ sin golpe).
 
 ---
 
@@ -77,10 +77,15 @@
 
 ### Reproducción y audio
 - **Media3 `MediaLibraryService`:** notificación, pantalla de bloqueo, botones Bluetooth, **Android Auto** (`BrowseTree`) y `onPlaybackResumption`.
-- **Cola:** se guarda y se restaura (snapshot en SharedPreferences). Se puede subir, bajar, quitar, vaciar y guardar como playlist.
+- **Cola (orden real):** muestra el orden en que REALMENTE van a sonar (con aleatorio usa el orden del timeline, `QueueOrder.playOrder`), no el de la lista.
+  - Se reordena **arrastrando** el asa ≡; con aleatorio se reemplaza el orden aleatorio por uno propio (`ShuffleOrder.DefaultShuffleOrder`) sin cortar la canción.
+  - "Reproducir siguiente" y "Añadir al final de la cola" respetan el aleatorio.
+  - Quitar muestra **Deshacer**. Se guarda/restaura (snapshot) y se guarda como playlist `.m3u`.
+  - `QueueOrder` trabaja directo sobre el ExoPlayer del servicio (mismo proceso, hilo principal); el orden aleatorio se conserva al reconstruir el reproductor en Hi-Fi.
 - **Transiciones:** gapless por defecto, o **fundido** de 1–12 s. No es un crossfade real: ExoPlayer no mezcla dos pistas.
 - **Ecualizador gráfico:** barras verticales; 8 curvas Stellar, presets del fabricante (★) y presets propios (♪); refuerzo de graves.
-  - **Anti-chasquido:** al encender o apagar efectos o al cambiar de preset, el volumen baja unos 0.12 s, se aplica el cambio y sube unos 0.25 s. Mecanismo: `AudioEffects.duck` + `volumeHook`.
+  - **Anti-golpe (v2):** el EQ, los graves y el LoudnessEnhancer **ya no se desconectan** al apagarlos: los niveles bajan a 0 dB (plano) en pasos de ≤0.5 dB (~15 ms c/u, máx. ~0.35 s) y siguen conectados. Desconectar (`enabled = false`) sonaba a "micrófono desconectado".
+  - Solo el modo **Hi-Fi** los conecta/desconecta de verdad, con la bajada de volumen `AudioEffects.duck` + `volumeHook`.
 - **Normalización ReplayGain** (por canción o álbum):
   - Ganancia negativa → baja el volumen.
   - Ganancia positiva → `LoudnessEnhancer`.
@@ -110,11 +115,12 @@
   - Mix de tu artista top.
   - Redescubre.
   - El peso depende de reproducciones, saltos, favoritos y los botones de gato.
-- **Gatos en la pantalla de canción** (`TasteStore`):
-  - 😺 = sale más (×2.5).
-  - 😾 = sale menos (×0.25).
-  - 😾 dos veces = nunca.
-  - Un tercer toque lo regresa a normal.
+- **Gatos acumulables en la pantalla de canción** (`TasteStore`, prefs `stellar_taste_v2`, migra la versión anterior):
+  - Cada toque suma un nivel hasta ×5; el gato crece y muestra ×N.
+  - 😺×k: peso ×(1 + 0.75·k) → ×1.75 … ×4.75.
+  - 😾×k: peso ×0.6^k; 😾×5 = ya no sale en los mixes (∅).
+  - Tocar el gato contrario primero regresa a normal; **pulsación larga** = normal.
+- **¿Por qué esta canción?** (opcional, Ajustes → Reproductor): línea debajo de cada canción del mix (`Mix.reasons`): gatos, favorita, veces escuchada, días sin oírla, género/artista del mix.
 
 ### Letras y etiquetas
 - **Letras `.lrc` sincronizadas:**
@@ -163,6 +169,17 @@
   - Respeta "Quitar animaciones" de Android.
   - Colores: **tonos** (graves cálido / medios portada / agudos frío), **portada** o **tema**.
   - Zonas: todo el fondo y/o bordes, con intensidad ajustable.
+  - **Bordes redondeados reales:** la luz se dibuja como anillos que siguen las esquinas de la pantalla (`WindowInsets.getRoundedCorner`, Android 12+; antes 22 dp) en vez de 4 rectángulos. El mini reproductor usa su esquina de 14 dp.
+  - Estilos extra: **Fijo** y **Carrera** (solo Adaptativa).
+  - **Solo mientras carga** (ahorro de batería), opcional.
+- **Iluminación Adaptativa ✨** (tipo Govee; un modo de color más, junto a tonos/portada/tema):
+  - El borde de la portada se divide en N zonas por lado (3–16, por defecto 8) y cada lado de la luz toma el color de su lado (`AdaptiveColors`, orden del reloj desde arriba-izq).
+  - Colores **precalculados en caché** (SharedPreferences `stellar_adaptive_colors`, ~128 bytes por portada) → no se analiza la imagen al volver a sonar.
+  - Se dibuja con un `sweepGradient` que mapea cada ángulo a su zona (`AdaptiveLight.kt`), así sigue esquinas redondeadas y el círculo del vinilo.
+  - Dónde: halo alrededor de la portada, todo el fondo (centro oscuro para leer) y bordes; también halo del vinilo (fijo, no gira).
+  - Estilo **Suave** o **LEDs neón** (segmentos visibles); tamaño y velocidad de carrera ajustables.
+  - **En pausa se apaga**; al cambiar de canción los colores nuevos **barren** el borde (0.9 s).
+  - Sin portada: colores del tema. El mini reproductor la usa en sus bordes.
   - Se ve en Inicio, la pantalla de canción, el mini reproductor y el vinilo.
   - El audio se analiza con `TeeAudioProcessor` + `LevelTap`, sin micrófono y con unos 180 ms de compensación de latencia.
   - **Se pausa en Hi-Fi**, porque la salida float salta los procesadores de audio.
@@ -197,7 +214,8 @@ app/src/main/java/com/stellar/musicplayer/
 │   ├── PlaylistStore.kt    Playlists .m3u
 │   ├── StatsDb.kt          Historial en SQLite
 │   ├── StatsCalculator.kt  Resúmenes por periodo + personalidad de gato
-│   ├── TasteStore.kt       😺 / 😾 por canción
+│   ├── TasteStore.kt       😺 / 😾 acumulables (±5) por canción
+│   ├── AdaptiveColors.kt   Zonas de color del borde de la portada + caché en disco
 │   ├── DailyMixEngine.kt   Mixes diarios (muestreo ponderado Efraimidis–Spirakis)
 │   ├── CoverColor.kt       Color de portada (3 modos + límite de brillo)
 │   ├── ArtworkLoader.kt    Portadas incrustadas con LruCache
@@ -212,6 +230,7 @@ app/src/main/java/com/stellar/musicplayer/
 │   ├── ReplayGain.kt       Lee etiquetas (Vorbis/ID3/MP4)
 │   ├── BrowseTree.kt       Árbol para Android Auto
 │   ├── MediaItems.kt       Song.toMediaItem(), songId()
+│   ├── QueueOrder.kt       Orden real de la cola (aleatorio), mover/siguiente/al final/deshacer
 │   └── SleepTimer.kt
 ├── widget/                 WidgetUpdater (ambos widgets), StellarWidgetProvider, StellarWidgetSmallProvider
 └── ui/
@@ -219,7 +238,8 @@ app/src/main/java/com/stellar/musicplayer/
     │                       LocalAudioPulse, PermissionGate, Welcome
     ├── PlayerViewModel.kt  MediaController → PlayerUiState + acciones
     ├── components/         Common (Artwork, MiniPlayer, SongRow…), Gestures, Glow (AudioPulse,
-    │                       musicBackground, rememberCoverTint)
+    │                       musicBackground, rememberCoverTint, glowRings, ScreenCorners),
+    │                       AdaptiveLight (Adaptativa: LocalAdaptiveLight, halo, fondo, bordes)
     ├── home/               HomeScreen, MixScreen
     ├── player/             PlayerScreen, Vinyl
     ├── library/ queue/ favorites/ sound/
@@ -256,7 +276,7 @@ app/src/main/java/com/stellar/musicplayer/
   - La línea de tiempo avanza cada 2 s.
 - **Cambio de icono:** algunos launchers tardan o pierden el acceso fijado. El **launcher de texto del usuario (posiblemente Moon Cat)** podría necesitar escuchar `PACKAGE_CHANGED` para refrescar.
 - Letras incrustadas en el audio (USLT/LYRICS): **no** se leen.
-- La cola se reordena con botones ↑ ↓, no arrastrando.
+- La cola no se desplaza sola al arrastrar cerca del borde de la pantalla.
 - La pila de navegación de la Biblioteca se pierde al rotar la pantalla.
 - **Falta probar en el Pixel:** Android Auto, bit-perfect con DAC, editor de etiquetas en distintos formatos y modo coche real.
 
@@ -266,7 +286,8 @@ app/src/main/java/com/stellar/musicplayer/
 - Firma fija vía GitHub Secrets.
 - Crossfade real con dos ExoPlayer.
 - Leer letras incrustadas.
-- Reordenar la cola arrastrando; ordenar listas; índice A–Z.
+- Ordenar listas; índice A–Z.
+- Sincronía de la luz con las líneas de la letra .lrc; temporizador de sueño que apaga la luz; modo coche nocturno (ideas propuestas, sin confirmar).
 - Widget 2×2 y 4×1.
 - Tema dinámico Material You.
 - En Moon Cat Launcher: refrescar la lista al cambiar los iconos de las apps.
@@ -285,3 +306,4 @@ app/src/main/java/com/stellar/musicplayer/
 | 1.6 | #10 | Widget compacto, botones de widget confiables, nombre correcto en el launcher |
 | 1.7 | #12 | Búsqueda en Inicio; controles de sincronizar letras arriba |
 | 1.1.5 (antes "1.8") | #13 | Intensidad del color: Sobrio / Vivo / Neón para fondo y luz animada |
+| (pendiente) | — | Iluminación Adaptativa, bordes redondeados, gatos ×5, cola real con arrastre y deshacer, ¿por qué esta canción?, EQ sin golpe |
