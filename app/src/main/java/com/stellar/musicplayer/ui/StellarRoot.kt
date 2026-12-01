@@ -64,7 +64,10 @@ import com.stellar.musicplayer.data.MusicRepository
 import com.stellar.musicplayer.data.SettingsStore
 import com.stellar.musicplayer.playback.CarMode
 import com.stellar.musicplayer.ui.car.CarModeScreen
+import com.stellar.musicplayer.ui.components.LocalAdaptiveLight
 import com.stellar.musicplayer.ui.components.LocalAudioPulse
+import com.stellar.musicplayer.ui.components.rememberAdaptiveLight
+import com.stellar.musicplayer.ui.components.rememberCharging
 import com.stellar.musicplayer.ui.components.horizontalSwipe
 import com.stellar.musicplayer.ui.components.rememberAudioPulse
 import com.stellar.musicplayer.ui.components.rememberEdgeSwipe
@@ -133,10 +136,16 @@ fun StellarRoot(vm: PlayerViewModel, carRequested: Boolean, onCarRequestHandled:
     BackHandler(enabled = showWrapped) { showWrapped = false }
     BackHandler(enabled = showCar) { manualCar = false; CarMode.exit() }
 
-    val pulse = rememberAudioPulse(settings.animatedBg && !settings.hifiMode)
+    val playerState by vm.state.collectAsState()
+    val charging = rememberCharging()
+    val pulse = rememberAudioPulse(
+        settings.animatedBg && !settings.hifiMode && (!settings.glowOnlyCharging || charging),
+        playerState.isPlaying,
+    )
+    val adaptiveLight = rememberAdaptiveLight(playerState.song)
     val openPlayer = { returnToPlayer = false; showPlayer = true }
 
-    CompositionLocalProvider(LocalAudioPulse provides pulse) {
+    CompositionLocalProvider(LocalAudioPulse provides pulse, LocalAdaptiveLight provides adaptiveLight) {
         Box(
             Modifier
                 .fillMaxSize()

@@ -28,6 +28,14 @@ import kotlin.math.exp
 import kotlin.math.pow
 import kotlin.math.sin
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.graphics.ColorUtils
 import com.stellar.musicplayer.data.CoverColor
@@ -50,6 +58,10 @@ class AudioPulse {
     var mid by mutableFloatStateOf(0f)
     var high by mutableFloatStateOf(0f)
     var intensity by mutableFloatStateOf(0f)
+    /** 1 = sonando, 0 = en pausa (con fundido). La Adaptativa se apaga en pausa. */
+    var play by mutableFloatStateOf(1f)
+    /** Carrera (Adaptativa): desplazamiento de los colores alrededor del borde, 0..1 = una vuelta. */
+    var race by mutableFloatStateOf(0f)
 }
 
 val LocalAudioPulse = staticCompositionLocalOf { AudioPulse() }
@@ -70,9 +82,10 @@ private fun reducedMotion(context: Context): Boolean = runCatching {
  * más rápido que de 0 a 100 % en 1/3 s (guía WCAG de destellos).
  */
 @Composable
-fun rememberAudioPulse(enabled: Boolean): AudioPulse {
+fun rememberAudioPulse(enabled: Boolean, isPlaying: Boolean = true): AudioPulse {
     val pulse = remember { AudioPulse() }
     val context = LocalContext.current
+    val playing by androidx.compose.runtime.rememberUpdatedState(isPlaying)
     LaunchedEffect(enabled) {
         if (!enabled) {
             pulse.low = 0f; pulse.mid = 0f; pulse.high = 0f; pulse.intensity = 0f
@@ -103,6 +116,14 @@ fun rememberAudioPulse(enabled: Boolean): AudioPulse {
             val f = AudioLevels.sample()
             val level = f?.level ?: 0f
 
+            // Pausa: la luz se apaga suave (~0.4 s); al reanudar vuelve igual
+            pulse.play = ema(pulse.play, if (playing) 1f else 0f, 0.4f)
+            // Carrera: una vuelta cada ~4–30 s según la velocidad
+            if ("race" in styles && playing) {
+                val rps = 0.035f + 0.22f * s.adaptiveSpeed.coerceIn(0f, 1f)
+                pulse.race = (pulse.race + dt * rps) % 1f
+            }
+
             // Respiración: promedio lento del volumen
             breath = ema(breath, level, lerp(2.8f, 0.8f))
 
@@ -126,6 +147,8 @@ fun rememberAudioPulse(enabled: Boolean): AudioPulse {
             if ("breath" in styles) { target += 0.55f * breath; weight += 1f }
             if ("beat" in styles) { target += 0.40f * beatEnv; weight += 1f }
             if ("wave" in styles) { target += 0.30f + 0.10f * breath; weight += 1f }
+            if ("still" in styles) { target += 0.60f; weight += 1f }
+            if ("race" in styles) { target += 0.55f + 0.10f * breath; weight += 1f }
             if (weight > 1f) target = 0.15f + (target - 0.15f) / (0.6f + 0.4f * weight)
             target = target.coerceIn(0f, 1f)
 
@@ -166,7 +189,7 @@ private fun rotateToward(hue: Float, target: Float, maxDeg: Float): Float {
 
 /** Color del brillo según el modo elegido. [level] = intensidad del color ("sober", "vivid", "neon"). */
 fun glowColor(mode: String, pulse: AudioPulse, cover: Color, theme: Color, level: String = "sober"): Color = when (mode) {
-    "cover" -> cover
+    "cover", "adaptive" -> cover
     "theme" -> theme
     else -> if (level == "sober") {
         // Sobrio (como antes): graves = cálido, medios = portada, agudos = frío, mezclados en RGB
@@ -207,20 +230,74 @@ private fun lightCurve(inten: Float, level: String): Float = when (level) {
     else -> inten
 }
 
-private fun DrawScope.drawEdges(color: Color, inten: Float, maxWidthPx: Float, blend: BlendMode = BlendMode.SrcOver) {
+/**
+ * Luz en los bordes que sigue las esquinas redondeadas de la pantalla (o de la tarjeta):
+ * anillos concéntricos que se desvanecen hacia adentro, en vez de cuatro rectángulos.
+ * [corners] = radios en px (arriba-izq, arriba-der, abajo-der, abajo-izq).
+ */
+private fun DrawScope.drawEdges(
+    color: Color, inten: Float, maxWidthPx: Float, corners: FloatArray, blend: BlendMode = BlendMode.SrcOver,
+) {
     val w = maxWidthPx * (0.35f + 0.65f * inten)
-    val c = color.copy(alpha = (0.95f * inten).coerceIn(0f, 1f))
-    val t = Color.Transparent
-    drawRect(Brush.verticalGradient(listOf(c, t), startY = 0f, endY = w), size = Size(size.width, w), blendMode = blend)
-    drawRect(
-        Brush.verticalGradient(listOf(t, c), startY = size.height - w, endY = size.height),
-        topLeft = Offset(0f, size.height - w), size = Size(size.width, w), blendMode = blend,
-    )
-    drawRect(Brush.horizontalGradient(listOf(c, t), startX = 0f, endX = w), size = Size(w, size.height), blendMode = blend)
-    drawRect(
-        Brush.horizontalGradient(listOf(t, c), startX = size.width - w, endX = size.width),
-        topLeft = Offset(size.width - w, 0f), size = Size(w, size.height), blendMode = blend,
-    )
+    glowRings(SolidColor(color), (0.95f * inten).coerceIn(0f, 1f), w, corners, blend)
+}
+
+/** Dibuja anillos que se desvanecen: hacia adentro del área ([outward] = false) o hacia afuera de [rect]. */
+internal fun DrawScope.glowRings(
+    brush: Brush,
+    alpha: Float,
+    widthPx: Float,
+    corners: FloatArray,
+    blend: BlendMode = BlendMode.SrcOver,
+    rect: Rect = Rect(Offset.Zero, size),
+    outward: Boolean = false,
+    rings: Int = 12,
+    pathEffect: PathEffect? = null,
+) {
+    if (alpha <= 0.003f || widthPx <= 0.5f) return
+    val step = widthPx / rings
+    for (k in 0 until rings) {
+        val d = (k + 0.5f) * step
+        val r = if (outward) rect.inflate(d) else rect.deflate(d)
+        if (r.width <= 0f || r.height <= 0f) break
+        fun cr(i: Int) = (if (outward) corners[i] + d else corners[i] - d).coerceAtLeast(0f).let { CornerRadius(it, it) }
+        val path = Path().apply { addRoundRect(RoundRect(r, cr(0), cr(1), cr(2), cr(3))) }
+        val t = k / rings.toFloat()
+        val a = alpha * (1f - t).pow(1.7f)
+        drawPath(path, brush, alpha = a.coerceIn(0f, 1f), style = Stroke(width = step * 1.2f, pathEffect = pathEffect), blendMode = blend)
+    }
+}
+
+/** Radios reales de las esquinas de la pantalla (Android 12+); antes de 12 se usa un valor aproximado. */
+@Stable
+class ScreenCorners(private val view: android.view.View, private val fallbackPx: Float) {
+    private var cached: FloatArray? = null
+    private var tries = 0
+    fun get(): FloatArray {
+        cached?.let { return it }
+        val out = FloatArray(4) { fallbackPx }
+        if (android.os.Build.VERSION.SDK_INT >= 31) {
+            val ins = view.rootWindowInsets
+            if (ins == null) {
+                if (++tries > 120) cached = out
+                return out
+            }
+            val pos = intArrayOf(
+                android.view.RoundedCorner.POSITION_TOP_LEFT, android.view.RoundedCorner.POSITION_TOP_RIGHT,
+                android.view.RoundedCorner.POSITION_BOTTOM_RIGHT, android.view.RoundedCorner.POSITION_BOTTOM_LEFT,
+            )
+            for (i in 0..3) out[i] = ins.getRoundedCorner(pos[i])?.radius?.toFloat() ?: 0f
+        }
+        cached = out
+        return out
+    }
+}
+
+@Composable
+fun rememberScreenCorners(): ScreenCorners {
+    val view = LocalView.current
+    val fallback = with(androidx.compose.ui.platform.LocalDensity.current) { 22.dp.toPx() }
+    return remember(view) { ScreenCorners(view, fallback) }
 }
 
 /** Color de luz (bordes, halo de la portada, vinilo) según la intensidad del color elegida. */
@@ -254,14 +331,24 @@ fun Modifier.musicBackground(tint: Color?, allowFill: Boolean = true): Modifier 
     }
     val staticTop = if (settings.coverTint && staticTint != null) staticTint else bg
     val staticStop = when (level) { "neon" -> 0.95f; "vivid" -> 0.88f; else -> 0.8f }
-    val edgePx = with(androidx.compose.ui.platform.LocalDensity.current) { 34.dp.toPx() }
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val edgePx = with(density) { 34.dp.toPx() }
+    val adaptive = settings.adaptiveOn()
+    val light = LocalAdaptiveLight.current
+    val corners = rememberScreenCorners()
+    val adaptiveEdgePx = with(density) { (18.dp + 40.dp * settings.adaptiveSize).toPx() }
+    val ledDotPx = with(density) { 3.dp.toPx() }
     // En tema oscuro la luz se suma como luz real (Screen); en tema claro se pinta normal.
     val edgeBlend = if (!sober && isDark) BlendMode.Screen else BlendMode.SrcOver
 
     return this.drawWithContent {
+        // Adaptativa: brillo × pausa (en pausa la luz se apaga)
+        val adaptiveInten = if (adaptive) lightCurve(intensity(pulse, settings), level) * pulse.play else 0f
         if (allowFill) {
             drawRect(bg)
-            if (animated && settings.glowFill) {
+            if (adaptive && settings.glowFill && light.ready) {
+                drawAdaptiveFill(light.zones(), pulse.race, adaptiveInten, bg, isDark, level)
+            } else if (animated && settings.glowFill) {
                 val inten = lightCurve(intensity(pulse, settings), level)
                 val raw = glowColor(settings.animatedColorMode, pulse, cover, primary, level)
                 // Lleva texto encima: se aviva, pero con la luminancia limitada para que se lea
@@ -284,28 +371,46 @@ fun Modifier.musicBackground(tint: Color?, allowFill: Boolean = true): Modifier 
             }
         }
         drawContent()
-        if (animated && settings.glowEdges) {
+        if (adaptive && settings.glowEdges && light.ready) {
+            drawAdaptiveEdges(
+                light.zones(), pulse.race, settings.adaptiveLook == "led", adaptiveInten,
+                adaptiveEdgePx, corners.get(), edgeBlend, ledDotPx,
+            )
+        } else if (animated && settings.glowEdges) {
             drawEdges(
                 glowColor(settings.animatedColorMode, pulse, cover, primary, level),
                 lightCurve(intensity(pulse, settings), level),
                 edgePx,
+                corners.get(),
                 edgeBlend,
             )
         }
     }
 }
 
-/** Solo bordes brillantes (para el mini reproductor). */
+/** Solo bordes brillantes (para el mini reproductor). [corner] = esquina de la tarjeta. */
 @Composable
-fun Modifier.musicEdgeGlow(tint: Color?): Modifier {
+fun Modifier.musicEdgeGlow(tint: Color?, corner: androidx.compose.ui.unit.Dp = 14.dp): Modifier {
     val settings by SettingsStore.state.collectAsState()
     val pulse = LocalAudioPulse.current
     val primary = MaterialTheme.colorScheme.primary
     val animated = settings.animatedBg && !settings.hifiMode && settings.glowEdges
-    val edgePx = with(androidx.compose.ui.platform.LocalDensity.current) { 10.dp.toPx() }
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val edgePx = with(density) { 10.dp.toPx() }
+    val cornerPx = with(density) { corner.toPx() }
+    val adaptive = settings.adaptiveOn()
+    val light = LocalAdaptiveLight.current
     if (!animated) return this
     return this.drawWithContent {
         drawContent()
-        drawEdges(glowColor(settings.animatedColorMode, pulse, tint ?: primary, primary), intensity(pulse, settings), edgePx)
+        val corners = FloatArray(4) { cornerPx }
+        if (adaptive && light.ready) {
+            drawAdaptiveEdges(
+                light.zones(), pulse.race, false, intensity(pulse, settings) * pulse.play,
+                edgePx, corners, BlendMode.SrcOver, edgePx / 3,
+            )
+        } else {
+            drawEdges(glowColor(settings.animatedColorMode, pulse, tint ?: primary, primary), intensity(pulse, settings), edgePx, corners)
+        }
     }
 }

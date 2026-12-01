@@ -52,6 +52,7 @@ import com.stellar.musicplayer.data.folderDisplayName
 import com.stellar.musicplayer.playback.OutputInfo
 import com.stellar.musicplayer.ui.components.SelectableChip
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 /** Apariencia: portada cuadrada o vinilo, fondo animado y sus colores. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -108,8 +109,13 @@ fun AppearanceSettings() {
             )
         }
         Text("Estilo de animación (puedes combinar)", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 6.dp))
+        val styleOptions = buildList {
+            add("breath" to "Respiración"); add("beat" to "Pulso suave en golpes"); add("wave" to "Ola de color")
+            add("still" to "Fijo")
+            if (s.animatedColorMode == "adaptive") add("race" to "Carrera")
+        }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("breath" to "Respiración", "beat" to "Pulso suave en golpes", "wave" to "Ola de color").forEach { (id, label) ->
+            styleOptions.forEach { (id, label) ->
                 SelectableChip(label, id in s.glowStyles) {
                     SettingsStore.update {
                         val next = if (id in it.glowStyles) it.glowStyles - id else it.glowStyles + id
@@ -123,6 +129,8 @@ fun AppearanceSettings() {
                 s.glowStyles.size > 1 -> "Combinados: se mezclan de forma suave"
                 "beat" in s.glowStyles -> "Se enciende un poco con los golpes de bajo y se apaga despacio"
                 "wave" in s.glowStyles -> "El brillo casi no cambia; el color fluye lento con los tonos"
+                "still" in s.glowStyles -> "Brillo fijo, sin moverse con la música"
+                "race" in s.glowStyles -> "Los colores de la portada recorren el borde, como LEDs en modo carrera"
                 else -> "Sube y baja despacio con el volumen, como respirando"
             },
             style = MaterialTheme.typography.bodySmall,
@@ -150,7 +158,9 @@ fun AppearanceSettings() {
             SelectableChip("Según tonos 🎵", s.animatedColorMode == "tones") { SettingsStore.update { it.copy(animatedColorMode = "tones") } }
             SelectableChip("Color de portada", s.animatedColorMode == "cover") { SettingsStore.update { it.copy(animatedColorMode = "cover") } }
             SelectableChip("Color del tema", s.animatedColorMode == "theme") { SettingsStore.update { it.copy(animatedColorMode = "theme") } }
+            SelectableChip("Adaptativa ✨", s.animatedColorMode == "adaptive") { SettingsStore.update { it.copy(animatedColorMode = "adaptive") } }
         }
+        if (s.animatedColorMode == "adaptive") AdaptiveSettings()
         if (s.animatedColorMode == "tones") {
             Text(
                 if (s.colorVividness == "sober") "Graves = cálido · medios = color de portada · agudos = frío"
@@ -160,12 +170,61 @@ fun AppearanceSettings() {
             )
         }
         SwitchRow("Iluminar todo el fondo", null, s.glowFill) { v -> SettingsStore.update { it.copy(glowFill = v) } }
+        if (s.animatedColorMode == "adaptive") {
+            SwitchRow("Halo alrededor de la portada", "También alrededor del vinilo (no gira con el disco)", s.glowHalo) { v ->
+                SettingsStore.update { it.copy(glowHalo = v) }
+            }
+        }
         SwitchRow("Iluminar los bordes", null, s.glowEdges) { v -> SettingsStore.update { it.copy(glowEdges = v) } }
         Text("Intensidad: ${(s.glowIntensity * 100).toInt()}%", style = MaterialTheme.typography.labelLarge)
         Slider(
             value = s.glowIntensity,
             onValueChange = { v -> SettingsStore.update { it.copy(glowIntensity = v) } },
             valueRange = 0.2f..1f,
+        )
+        SwitchRow(
+            "Solo mientras carga",
+            "Ahorra batería: la luz animada se enciende solo con el teléfono conectado",
+            s.glowOnlyCharging,
+        ) { v -> SettingsStore.update { it.copy(glowOnlyCharging = v) } }
+    }
+}
+
+/** Opciones de la iluminación Adaptativa (tipo Govee). */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AdaptiveSettings() {
+    val s by SettingsStore.state.collectAsState()
+    Text(
+        "Como la tira LED detrás de una TV: cada lado de la luz toma el color de ese lado de la portada. " +
+            "En pausa se apaga y al cambiar de canción los colores nuevos barren el borde.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Text("Estilo de luz", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 6.dp)) {
+        SelectableChip("Suave", s.adaptiveLook == "soft") { SettingsStore.update { it.copy(adaptiveLook = "soft") } }
+        SelectableChip("LEDs neón", s.adaptiveLook == "led") { SettingsStore.update { it.copy(adaptiveLook = "led") } }
+    }
+    Text("Zonas por lado: ${s.adaptiveZones}", style = MaterialTheme.typography.labelLarge)
+    Slider(
+        value = s.adaptiveZones.toFloat(),
+        onValueChange = { v -> SettingsStore.update { it.copy(adaptiveZones = v.roundToInt().coerceIn(3, 16)) } },
+        valueRange = 3f..16f,
+        steps = 12,
+    )
+    Text("Tamaño de la luz: ${(s.adaptiveSize * 100).roundToInt()}%", style = MaterialTheme.typography.labelLarge)
+    Slider(
+        value = s.adaptiveSize,
+        onValueChange = { v -> SettingsStore.update { it.copy(adaptiveSize = v) } },
+        valueRange = 0f..1f,
+    )
+    if ("race" in s.glowStyles) {
+        Text("Velocidad de la carrera: ${(s.adaptiveSpeed * 100).roundToInt()}%", style = MaterialTheme.typography.labelLarge)
+        Slider(
+            value = s.adaptiveSpeed,
+            onValueChange = { v -> SettingsStore.update { it.copy(adaptiveSpeed = v) } },
+            valueRange = 0f..1f,
         )
     }
 }

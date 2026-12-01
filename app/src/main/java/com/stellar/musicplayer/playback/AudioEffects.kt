@@ -80,8 +80,11 @@ object AudioEffects {
     }
 
     // ---------- Anti-chasquido ----------
-    // Activar/desactivar un efecto de audio de golpe produce un "click" o estática.
-    // Antes de esos cambios se baja el volumen ~0.12 s, se aplica el cambio y se sube ~0.25 s.
+    // Desconectar un efecto de audio (enabled = false) hace que Android lo quite de la cadena y
+    // en muchos teléfonos eso suena como un golpe ("micrófono desconectado de la bocina"), aunque
+    // se baje el volumen del reproductor. Por eso el ecualizador y los graves NO se desconectan al
+    // apagarlos desde el switch: sus niveles bajan suavemente a 0 dB (plano) y se quedan conectados.
+    // Solo el modo Hi-Fi (ruta pura) los desconecta de verdad, y eso sí va con la bajada de volumen.
 
     /** Multiplicador de volumen (0..1) que aplica el servicio sobre el reproductor. */
     @Volatile var duck: Float = 1f
@@ -95,58 +98,86 @@ object AudioEffects {
     var volumeHook: (() -> Unit)? = null
 
     private val mutex = Mutex()
-    private var lastEq: Boolean? = null
-    private var lastBass: Boolean? = null
-    private var lastLoud: Boolean? = null
-    private var lastBands: List<Int> = emptyList()
+    private var lastPure: Boolean? = null
+    private var rampJob: Job? = null
 
-    private data class Wanted(val eq: Boolean, val bass: Boolean, val loud: Boolean, val bands: List<Int>)
+    /** Lo que está aplicado ahora mismo en los efectos (para rampas sin saltos). */
+    private var appliedBands = IntArray(0)
+    private var appliedBass = 0
+    private var appliedLoud = 0
 
-    private fun wanted(s: Settings): Wanted {
+    private data class Target(val pure: Boolean, val bands: IntArray, val bass: Int, val loud: Int)
+
+    private fun target(s: Settings): Target {
         val pure = s.hifiMode // Hi-Fi: ruta de audio pura, sin efectos
-        return Wanted(
-            eq = s.eqEnabled && !pure,
-            bass = s.eqEnabled && !pure && s.bassBoost > 0 && bass?.strengthSupported == true,
-            loud = !pure && loudnessGainMb > 0,
-            bands = s.eqBands,
+        val on = s.eqEnabled && !pure
+        val n = runCatching { eq?.numberOfBands?.toInt() ?: 0 }.getOrDefault(0)
+        val range = runCatching { eq?.bandLevelRange }.getOrNull()
+        val bands = IntArray(n) { i ->
+            val lv = if (on) s.eqBands.getOrElse(i) { 0 } else 0
+            if (range != null) lv.coerceIn(range[0].toInt(), range[1].toInt()) else lv
+        }
+        val bassOn = on && bass?.strengthSupported == true
+        return Target(
+            pure = pure,
+            bands = bands,
+            bass = if (bassOn) s.bassBoost.coerceIn(0, 1000) else 0,
+            loud = if (!pure) loudnessGainMb else 0,
         )
     }
 
     private fun apply(s: Settings) {
-        val w = wanted(s)
-        val flips = (lastEq != null && w.eq != lastEq) || (lastBass != null && w.bass != lastBass) ||
-            (lastLoud != null && w.loud != lastLoud)
-        // Saltos grandes de ecualización (cambio de preset) también hacen click; los pasos del deslizador no
-        val bigJump = w.eq && lastBands.isNotEmpty() && w.bands.size == lastBands.size &&
-            w.bands.zip(lastBands).any { (a, b) -> kotlin.math.abs(a - b) > 300 }
-
-        if (flips || bigJump || ducking) {
-            scope.launch {
-                mutex.withLock {
-                    try {
-                        ducking = true
-                        ramp(to = 0f, millis = 120)
-                        applyNow(SettingsStore.state.value) // siempre los ajustes más recientes
-                        delay(60)
-                        ramp(to = 1f, millis = 250)
-                    } finally {
-                        duck = 1f
-                        ducking = false
-                        volumeHook?.invoke()
+        val t = target(s)
+        val prevPure = lastPure
+        when {
+            prevPure == null -> {
+                // Primera vez (al crear el servicio, antes de sonar): directo
+                setLevels(t.bands, t.bass, t.loud)
+                setConnected(!t.pure)
+                lastPure = t.pure
+            }
+            prevPure != t.pure -> {
+                // Entrar o salir de Hi-Fi: aquí sí se conectan/desconectan los efectos, con bajada de volumen
+                lastPure = t.pure
+                rampJob?.cancel()
+                scope.launch {
+                    mutex.withLock {
+                        try {
+                            ducking = true
+                            ramp(to = 0f, millis = 120)
+                            val now = target(SettingsStore.state.value)
+                            if (now.pure) {
+                                setLevels(IntArray(appliedBands.size), 0, 0)
+                                setConnected(false)
+                            } else {
+                                setConnected(true)
+                                setLevels(now.bands, now.bass, now.loud)
+                            }
+                            delay(60)
+                            ramp(to = 1f, millis = 250)
+                        } finally {
+                            duck = 1f
+                            ducking = false
+                            volumeHook?.invoke()
+                        }
                     }
                 }
             }
-        } else {
-            applyNow(s)
+            t.pure -> Unit // en Hi-Fi no se toca nada
+            else -> {
+                // Encender/apagar el EQ, cambiar de preset o mover un deslizador: rampa de niveles
+                rampJob?.cancel()
+                rampJob = scope.launch { rampLevels(t) }
+            }
         }
     }
 
+    /** Bajada/subida suave del volumen del reproductor (solo para conectar/desconectar en Hi-Fi). */
     private suspend fun ramp(to: Float, millis: Int) {
         val from = duck
         val steps = (millis / 10).coerceAtLeast(1)
         for (i in 1..steps) {
             val t = i / steps.toFloat()
-            // curva suave (seno) para que la bajada no se note
             duck = from + (to - from) * (0.5f - 0.5f * kotlin.math.cos(Math.PI.toFloat() * t))
             volumeHook?.invoke()
             delay(10)
@@ -155,37 +186,45 @@ object AudioEffects {
         volumeHook?.invoke()
     }
 
-    private fun applyNow(s: Settings) {
-        val w = wanted(s)
-        runCatching {
-            loudness?.let { l ->
-                if (w.loud) l.setTargetGain(loudnessGainMb)
-                if (l.enabled != w.loud) l.enabled = w.loud
-            }
+    /** Lleva bandas, graves y LoudnessEnhancer a [t] en pasos de ≤0.5 dB (≈15 ms cada uno). */
+    private suspend fun rampLevels(t: Target) {
+        val fromBands = if (appliedBands.size == t.bands.size) appliedBands.copyOf() else IntArray(t.bands.size)
+        val fromBass = appliedBass
+        val fromLoud = appliedLoud
+        var maxDelta = kotlin.math.abs(t.bass - fromBass) / 2 // 1000 de fuerza ≈ 5 dB
+        maxDelta = maxOf(maxDelta, kotlin.math.abs(t.loud - fromLoud))
+        t.bands.forEachIndexed { i, v -> maxDelta = maxOf(maxDelta, kotlin.math.abs(v - fromBands[i])) }
+        val steps = (maxDelta / 50).coerceIn(1, 24)
+        for (k in 1..steps) {
+            val f = k / steps.toFloat()
+            val e = 0.5f - 0.5f * kotlin.math.cos(Math.PI.toFloat() * f) // curva suave
+            setLevels(
+                IntArray(t.bands.size) { i -> (fromBands[i] + (t.bands[i] - fromBands[i]) * e).roundToInt() },
+                (fromBass + (t.bass - fromBass) * e).roundToInt(),
+                (fromLoud + (t.loud - fromLoud) * e).roundToInt(),
+            )
+            if (k < steps) delay(15)
         }
+    }
+
+    private fun setLevels(bands: IntArray, bassStrength: Int, loudMb: Int) {
         runCatching {
             eq?.let { e ->
-                if (w.eq) {
-                    val range = e.bandLevelRange
-                    s.eqBands.forEachIndexed { i, level ->
-                        if (i < e.numberOfBands) {
-                            e.setBandLevel(i.toShort(), level.coerceIn(range[0].toInt(), range[1].toInt()).toShort())
-                        }
-                    }
-                }
-                if (e.enabled != w.eq) e.enabled = w.eq
+                bands.forEachIndexed { i, lv -> if (i < e.numberOfBands) e.setBandLevel(i.toShort(), lv.toShort()) }
             }
         }
-        runCatching {
-            bass?.let { b ->
-                if (w.bass) b.setStrength(s.bassBoost.coerceIn(0, 1000).toShort())
-                if (b.enabled != w.bass) b.enabled = w.bass
-            }
-        }
-        lastEq = w.eq
-        lastBass = w.bass
-        lastLoud = w.loud
-        lastBands = w.bands
+        appliedBands = bands.copyOf()
+        runCatching { if (bass?.strengthSupported == true) bass?.setStrength(bassStrength.toShort()) }
+        appliedBass = bassStrength
+        runCatching { loudness?.setTargetGain(loudMb) }
+        appliedLoud = loudMb
+    }
+
+    /** Conecta o desconecta los efectos de la cadena de audio (solo al iniciar y con Hi-Fi). */
+    private fun setConnected(on: Boolean) {
+        runCatching { eq?.let { if (it.enabled != on) it.enabled = on } }
+        runCatching { bass?.let { b -> val want = on && b.strengthSupported; if (b.enabled != want) b.enabled = want } }
+        runCatching { loudness?.let { if (it.enabled != on) it.enabled = on } }
     }
 
     /** Niveles (mB) de una curva Stellar para las bandas de este dispositivo. */
@@ -218,9 +257,11 @@ object AudioEffects {
         eq = null
         bass = null
         loudness = null
-        lastEq = null
-        lastBass = null
-        lastLoud = null
-        lastBands = emptyList()
+        rampJob?.cancel()
+        rampJob = null
+        lastPure = null
+        appliedBands = IntArray(0)
+        appliedBass = 0
+        appliedLoud = 0
     }
 }

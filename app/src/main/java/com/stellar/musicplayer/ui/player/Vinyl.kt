@@ -37,7 +37,12 @@ import com.stellar.musicplayer.R
 import com.stellar.musicplayer.data.SettingsStore
 import com.stellar.musicplayer.data.Song
 import com.stellar.musicplayer.ui.components.Artwork
+import com.stellar.musicplayer.ui.components.LocalAdaptiveLight
 import com.stellar.musicplayer.ui.components.LocalAudioPulse
+import com.stellar.musicplayer.ui.components.adaptiveOn
+import com.stellar.musicplayer.ui.components.drawAdaptiveVinylHalo
+import com.stellar.musicplayer.ui.theme.LocalStellarPalette
+import androidx.compose.ui.graphics.BlendMode
 import com.stellar.musicplayer.ui.components.glowColor
 import com.stellar.musicplayer.ui.components.rememberGlowTint
 
@@ -49,10 +54,13 @@ import com.stellar.musicplayer.ui.components.rememberGlowTint
 fun VinylDisc(song: Song?, isPlaying: Boolean, tint: Color?, modifier: Modifier = Modifier) {
     val settings by SettingsStore.state.collectAsState()
     val pulse = LocalAudioPulse.current
+    val light = LocalAdaptiveLight.current
     val primary = MaterialTheme.colorScheme.primary
     val level = settings.colorVividness
     val cover = rememberGlowTint(tint) ?: primary
     val animated = settings.animatedBg && !settings.hifiMode
+    val adaptive = settings.adaptiveOn() && settings.glowHalo && light.ready
+    val blend = if (LocalStellarPalette.current.isDark && level != "sober") BlendMode.Screen else BlendMode.SrcOver
 
     var angle by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(isPlaying) {
@@ -71,6 +79,16 @@ fun VinylDisc(song: Song?, isPlaying: Boolean, tint: Color?, modifier: Modifier 
 
         // Brillo detrás del disco, del color de la portada
         Canvas(Modifier.fillMaxSize()) {
+            if (adaptive) {
+                // Adaptativa: anillo de luz por zonas, fijo aunque el disco gire; en pausa se apaga
+                drawAdaptiveVinylHalo(
+                    light.zones(), pulse.race, settings.adaptiveLook == "led",
+                    (pulse.intensity * settings.glowIntensity * pulse.play).coerceIn(0f, 1f),
+                    size.minDimension / 2 * 0.9f, size.minDimension * (0.04f + 0.08f * settings.adaptiveSize),
+                    size.minDimension * 0.012f, blend,
+                )
+                return@Canvas
+            }
             val inten = if (animated) {
                 (0.2f + 0.8f * pulse.intensity) * settings.glowIntensity
             } else when (level) { "neon" -> 0.6f; "vivid" -> 0.48f; else -> 0.35f }

@@ -166,6 +166,11 @@ fun SettingsScreen(onBack: () -> Unit) {
                     settings.resumeOnHeadphones,
                 ) { v -> SettingsStore.update { it.copy(resumeOnHeadphones = v) } }
                 ToggleRow(
+                    "¿Por qué esta canción? (mixes)",
+                    "En los Daily Mix, una línea debajo de cada canción explica por qué salió",
+                    settings.showMixReasons,
+                ) { v -> SettingsStore.update { it.copy(showMixReasons = v) } }
+                ToggleRow(
                     "Mostrar Stellar sobre la pantalla de bloqueo",
                     "Si bloqueas con Stellar abierto, lo ves al prender la pantalla sin desbloquear",
                     settings.showOnLockScreen,
