@@ -23,6 +23,8 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
@@ -30,6 +32,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.stellar.musicplayer.data.AdaptiveColors
+import com.stellar.musicplayer.data.AdaptiveData
 import com.stellar.musicplayer.data.ArtworkLoader
 import com.stellar.musicplayer.data.CoverColor
 import com.stellar.musicplayer.data.Settings
@@ -44,6 +47,7 @@ import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 /**
  * Iluminación Adaptativa (tipo Govee): como la tira LED detrás de una TV, cada lado de la luz
@@ -55,35 +59,23 @@ import kotlin.math.sin
  */
 @Stable
 class AdaptiveLight {
-    private var from: List<Color> = emptyList()
     // Estado observable: al llegar los colores de la portada se vuelve a dibujar
-    private var to: List<Color> by androidx.compose.runtime.mutableStateOf(emptyList())
+    private var data: Data? by androidx.compose.runtime.mutableStateOf(null)
 
-    /** 0 → 1 mientras los colores de la canción nueva "barren" el borde. */
-    var sweep by mutableFloatStateOf(1f)
+    /** Colores ya preparados para dibujar (zonas con su intensidad, cuadrícula y manchas). */
+    class Data(val zones: List<Color>, val grid: ImageBitmap?, val blobs: List<Blob>)
+    class Blob(val color: Color, val x: Float, val y: Float, val weight: Float)
 
-    val ready: Boolean get() = to.isNotEmpty()
+    val ready: Boolean get() = data != null
 
-    /** Colores actuales de cada zona (mezcla del barrido entre la portada anterior y la nueva). */
-    fun zones(): List<Color> {
-        val p = sweep
-        if (p >= 1f || from.size != to.size) return to
-        val n = to.size
-        val edge = 0.22f
-        return List(n) { i ->
-            val u = (i + 0.5f) / n
-            val t = ((p * (1f + edge) - u) / edge).coerceIn(0f, 1f)
-            lerp(from[i], to[i], t * t * (3f - 2f * t))
-        }
-    }
+    /** Colores de cada zona alrededor. Al cambiar de canción cambian de inmediato (sin barrido). */
+    fun zones(): List<Color> = data?.zones.orEmpty()
+    fun grid(): ImageBitmap? = data?.grid
+    fun blobs(): List<Blob> = data?.blobs.orEmpty()
 
-    internal fun setTarget(colors: List<Color>, animate: Boolean) {
-        from = if (to.size == colors.size) zones() else colors
-        to = colors
-        sweep = if (animate && from.size == colors.size) 0f else 1f
-    }
+    internal fun set(d: Data) { data = d }
 
-    /** Un solo color (promedio) para lo que no dibuja por zonas, como el mini reproductor. */
+    /** Un solo color (promedio) para lo que no dibuja por zonas. */
     fun average(): Color? {
         val z = zones()
         if (z.isEmpty()) return null
@@ -99,7 +91,7 @@ val LocalAdaptiveLight = staticCompositionLocalOf { AdaptiveLight() }
 fun Settings.adaptiveOn(): Boolean = animatedBg && !hifiMode && animatedColorMode == "adaptive"
 
 /**
- * Calcula (o lee de caché) las zonas de la portada de [song] y hace el barrido al cambiar de canción.
+ * Analiza (o lee de caché) la portada de [song]: zonas, cuadrícula y manchas.
  * Sin portada usa los colores del tema.
  */
 @Composable
@@ -110,37 +102,75 @@ fun rememberAdaptiveLight(song: Song?): AdaptiveLight {
     val isDark = LocalStellarPalette.current.isDark
     val primary = MaterialTheme.colorScheme.primary
     val secondary = MaterialTheme.colorScheme.tertiary
+    val bg = MaterialTheme.colorScheme.background
     val active = settings.adaptiveOn()
     val zones = settings.adaptiveZones.coerceIn(3, 16)
+    val sampling = settings.adaptiveSampling
     val level = settings.colorVividness
 
-    LaunchedEffect(active, song?.id, zones, isDark, level, primary, secondary) {
+    LaunchedEffect(active, song?.id, zones, sampling, isDark, level, primary, secondary) {
         if (!active) return@LaunchedEffect
-        val raw: IntArray? = song?.let { s ->
-            AdaptiveColors.cached(s, zones) ?: ArtworkLoader.load(context, s, 512)?.let { bmp ->
-                withContext(Dispatchers.Default) { AdaptiveColors.get(s, bmp, zones) }
+        val raw: AdaptiveData? = song?.let { s ->
+            AdaptiveColors.cached(s, zones, sampling) ?: ArtworkLoader.load(context, s, 512)?.let { bmp ->
+                withContext(Dispatchers.Default) { AdaptiveColors.get(s, bmp, zones, sampling) }
             }
         }
-        val colors = if (raw != null) {
-            raw.map { Color(CoverColor.glow(it, isDark, level)) }
-        } else {
-            // Sin portada: degradado entre los colores del tema alrededor del borde
-            List(zones * 4) { i ->
-                val t = (sin(i / (zones * 4f) * 2 * PI).toFloat() + 1f) / 2f
-                lerp(primary, secondary, t)
-            }
+        val data = withContext(Dispatchers.Default) { buildAdaptiveData(raw, zones, isDark, level, primary, secondary, bg) }
+        light.set(data)
+    }
+    return light
+}
+
+/** Convierte el análisis de la portada en colores listos para dibujar (o colores del tema si no hay). */
+internal fun buildAdaptiveData(
+    raw: AdaptiveData?, zones: Int, isDark: Boolean, level: String, primary: Color, secondary: Color, bg: Color,
+): AdaptiveLight.Data {
+    if (raw != null) {
+        // Luz: más viva; fondo (lleva texto encima): con la luminancia limitada
+        fun bgColor(c: Int) = if (level == "sober") CoverColor.readable(c, isDark)
+        else CoverColor.background(c, isDark, level, strong = true)
+        val gridBmp = android.graphics.Bitmap.createBitmap(
+            raw.grid.map { bgColor(it) }.toIntArray(), AdaptiveColors.GRID, AdaptiveColors.GRID,
+            android.graphics.Bitmap.Config.ARGB_8888,
+        ).asImageBitmap()
+        return AdaptiveLight.Data(
+            zones = raw.zones.map { Color(CoverColor.glow(it, isDark, level)) },
+            grid = gridBmp,
+            blobs = raw.blobs.map { AdaptiveLight.Blob(Color(bgColor(it.color)), it.x, it.y, it.weight) },
+        )
+    }
+    // Sin portada: degradado entre los colores del tema
+    val z = List(zones * 4) { i ->
+        val t = (sin(i / (zones * 4f) * 2 * PI).toFloat() + 1f) / 2f
+        lerp(primary, secondary, t)
+    }
+    return AdaptiveLight.Data(
+        z, null,
+        listOf(
+            AdaptiveLight.Blob(lerp(primary, bg, 0.35f), 0.25f, 0.25f, 0.4f),
+            AdaptiveLight.Blob(lerp(secondary, bg, 0.35f), 0.75f, 0.75f, 0.4f),
+        ),
+    )
+}
+
+/** Luz Adaptativa de una imagen suelta (portada de ejemplo de la vista previa). */
+@Composable
+fun rememberAdaptiveLightFor(bitmap: android.graphics.Bitmap?): AdaptiveLight {
+    val light = remember { AdaptiveLight() }
+    val settings by SettingsStore.state.collectAsState()
+    val isDark = LocalStellarPalette.current.isDark
+    val primary = MaterialTheme.colorScheme.primary
+    val secondary = MaterialTheme.colorScheme.tertiary
+    val bg = MaterialTheme.colorScheme.background
+    val zones = settings.adaptiveZones.coerceIn(3, 16)
+    val sampling = settings.adaptiveSampling
+    val level = settings.colorVividness
+    LaunchedEffect(bitmap, zones, sampling, isDark, level, primary, secondary) {
+        val data = withContext(Dispatchers.Default) {
+            val raw = bitmap?.let { AdaptiveColors.analyze(it, zones, sampling) }
+            buildAdaptiveData(raw, zones, isDark, level, primary, secondary, bg)
         }
-        val animate = light.ready
-        light.setTarget(colors, animate)
-        if (animate) {
-            var start = 0L
-            while (light.sweep < 1f) {
-                withFrameNanos { t ->
-                    if (start == 0L) start = t
-                    light.sweep = ((t - start) / 900_000_000f).coerceIn(0f, 1f) // barrido de 0.9 s
-                }
-            }
-        }
+        light.set(data)
     }
     return light
 }
@@ -148,15 +178,7 @@ fun rememberAdaptiveLight(song: Song?): AdaptiveLight {
 // ───────────────────────── Geometría de las zonas ─────────────────────────
 
 /** Posición u del borde hacia la que apunta la dirección (nx, ny) ya normalizada al rectángulo. */
-internal fun uFromDirection(nx: Float, ny: Float): Float {
-    return if (abs(ny) >= abs(nx)) {
-        val sx = nx / abs(ny).coerceAtLeast(1e-6f)
-        if (ny < 0f) (sx + 1f) / 8f else 0.5f + (1f - sx) / 8f
-    } else {
-        val sy = ny / abs(nx)
-        if (nx > 0f) 0.25f + (sy + 1f) / 8f else 0.75f + (1f - sy) / 8f
-    }
-}
+internal fun uFromDirection(nx: Float, ny: Float): Float = AdaptiveColors.uFromDirection(nx, ny)
 
 /** Punto del borde de un rectángulo (centro [c], medio ancho/alto [hw]/[hh]) en la posición [u]. */
 internal fun pointAt(u: Float, c: Offset, hw: Float, hh: Float): Offset {
@@ -228,24 +250,64 @@ internal fun DrawScope.drawAdaptiveEdges(
 }
 
 /**
- * Fondo Adaptativo: el color de cada lado de la portada entra desde su lado de la pantalla y
- * el centro queda oscuro para que el texto se lea.
+ * Fondo Adaptativo (formas combinables, como el fondo animado de antes pero "tipo Govee"):
+ * - "blur": la portada difuminada en grande (arriba de la portada → arriba de la pantalla…).
+ * - "blobs": manchas con los colores principales en su lugar de la portada; flotan lento y
+ *   crecen un poco con los graves.
+ * - "edges": el color de cada lado de la portada entra desde su lado de la pantalla.
+ * El brillo sigue los estilos de siempre (respiración, pulso, ola, fijo) y el centro se oscurece
+ * para que el texto se lea.
  */
 internal fun DrawScope.drawAdaptiveFill(
-    zones: List<Color>, race: Float, inten: Float, bg: Color, isDark: Boolean, level: String,
+    light: AdaptiveLight, fills: Set<String>, race: Float, inten: Float, bass: Float, time: Float, speed: Float,
+    bg: Color, isDark: Boolean, level: String,
 ) {
+    val zones = light.zones()
     if (zones.isEmpty()) return
+    val base = when (level) { "neon" -> 0.62f; "vivid" -> 0.52f; else -> 0.42f }
+    val alpha = (base + 0.45f * inten).coerceIn(0f, 1f)
     val c = Offset(size.width / 2, size.height / 2)
-    val readable: (Color) -> Color = { col ->
-        if (level == "sober") col else Color(CoverColor.background(col.toArgb(), isDark, level, strong = true))
+
+    if ("blur" in fills) {
+        light.grid()?.let { img ->
+            drawImage(
+                img,
+                srcOffset = androidx.compose.ui.unit.IntOffset.Zero,
+                srcSize = androidx.compose.ui.unit.IntSize(img.width, img.height),
+                dstOffset = androidx.compose.ui.unit.IntOffset.Zero,
+                dstSize = androidx.compose.ui.unit.IntSize(size.width.toInt() + 1, size.height.toInt() + 1),
+                alpha = alpha,
+                filterQuality = androidx.compose.ui.graphics.FilterQuality.Low, // bilineal = difuminado suave
+            )
+        }
     }
-    val brush = adaptiveBrush(zones, race, false, c, size.width / 2, size.height / 2, readable)
-    val base = when (level) { "neon" -> 0.55f; "vivid" -> 0.45f; else -> 0.35f }
-    drawRect(brush, alpha = (base + 0.45f * inten).coerceIn(0f, 1f))
+    if ("blobs" in fills) {
+        val sp = 0.4f + 1.2f * speed
+        light.blobs().forEachIndexed { i, blob ->
+            val drift = size.width * 0.09f
+            val x = blob.x * size.width + sin(time * 0.21f * sp + i * 1.7f) * drift
+            val y = blob.y * size.height + cos(time * 0.17f * sp + i * 2.3f) * drift
+            val rad = size.width * (0.35f + 0.75f * sqrt(blob.weight)) * (1f + 0.22f * bass * inten)
+            drawCircle(
+                Brush.radialGradient(
+                    listOf(blob.color.copy(alpha = alpha), blob.color.copy(alpha = 0f)),
+                    center = Offset(x, y), radius = rad,
+                ),
+                radius = rad, center = Offset(x, y),
+            )
+        }
+    }
+    if ("edges" in fills) {
+        val readable: (Color) -> Color = { col ->
+            if (level == "sober") col else Color(CoverColor.background(col.toArgb(), isDark, level, strong = true))
+        }
+        drawRect(adaptiveBrush(zones, race, false, c, size.width / 2, size.height / 2, readable), alpha = alpha)
+    }
+    // Centro más oscuro para que se lea el texto
     drawRect(
         Brush.radialGradient(
-            0f to bg.copy(alpha = 0.92f),
-            0.5f to bg.copy(alpha = 0.55f),
+            0f to bg.copy(alpha = 0.78f),
+            0.55f to bg.copy(alpha = 0.4f),
             1f to bg.copy(alpha = 0f),
             center = c,
             radius = maxOf(size.width, size.height) * 0.62f,
@@ -258,16 +320,16 @@ internal fun DrawScope.drawAdaptiveFill(
  * borde. En LEDs, una tira de segmentos (uno por zona) rodea la portada.
  */
 @Composable
-fun Modifier.adaptiveHalo(corner: Dp): Modifier {
+fun Modifier.adaptiveHalo(corner: Dp, scale: Float = 1f): Modifier {
     val settings by SettingsStore.state.collectAsState()
     if (!settings.adaptiveOn() || !settings.glowHalo) return this
     val light = LocalAdaptiveLight.current
     val pulse = LocalAudioPulse.current
     val density = LocalDensity.current
     val cornerPx = with(density) { corner.toPx() }
-    val maxPx = with(density) { (18.dp + 50.dp * settings.adaptiveSize) .toPx() }
-    val gapPx = with(density) { 9.dp.toPx() }
-    val ledPx = with(density) { 3.5.dp.toPx() }
+    val maxPx = with(density) { (18.dp + 50.dp * settings.adaptiveSize).toPx() } * scale
+    val gapPx = with(density) { 9.dp.toPx() } * scale
+    val ledPx = with(density) { 3.5.dp.toPx() } * scale
     val isDark = LocalStellarPalette.current.isDark
     val blend = if (isDark && settings.colorVividness != "sober") BlendMode.Screen else BlendMode.SrcOver
     return this.drawBehind {

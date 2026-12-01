@@ -28,6 +28,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Delete
@@ -86,10 +88,16 @@ fun SettingsScreen(onBack: () -> Unit) {
     var editing by remember { mutableStateOf<StellarPalette?>(null) }
     var pickFolders by remember { mutableStateOf(false) }
     var themesOpen by remember { mutableStateOf(false) }
+    var appearanceOpen by rememberSaveable { mutableStateOf(false) }
     var canReadFiles by remember { mutableStateOf(LyricsLoader.canReadFiles()) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { canReadFiles = LyricsLoader.canReadFiles() }
+    }
+
+    if (appearanceOpen) {
+        AppearanceScreen(onBack = { appearanceOpen = false })
+        return
     }
 
     Column(
@@ -177,7 +185,26 @@ fun SettingsScreen(onBack: () -> Unit) {
                 ) { v -> SettingsStore.update { it.copy(showOnLockScreen = v) } }
             }
 
-            Group("Apariencia y fondo animado") { AppearanceSettings() }
+            Group("Aspecto") {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable { appearanceOpen = true }
+                        .padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Portada, color, fondo animado y luz", fontWeight = FontWeight.SemiBold)
+                        Text(
+                            "Con vista previa en vivo",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null)
+                }
+            }
             Group("Hi-Fi") { HifiSettings() }
             Group("Volumen") { VolumeSettings() }
             Group("Modo coche") { CarSettings() }
