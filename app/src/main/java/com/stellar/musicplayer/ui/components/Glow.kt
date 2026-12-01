@@ -392,6 +392,9 @@ fun Modifier.musicBackground(
                 drawAdaptiveFill(
                     light, settings.adaptiveFills, pulse.race, adaptiveInten, pulse.low, pulse.time,
                     settings.adaptiveSpeed, bg, isDark, level,
+                    tones = if (settings.adaptiveTones) {
+                        ToneFx(settings.adaptiveTonesMode, settings.adaptiveTonesMix, pulse, level, primary)
+                    } else null,
                 )
             } else if (animated && settings.glowFill) {
                 val inten = lightCurve(intensity(pulse, settings), level)
@@ -416,7 +419,16 @@ fun Modifier.musicBackground(
             }
         }
         drawContent()
-        if (adaptive && settings.glowEdges && light.ready) {
+        if (adaptive && settings.glowEdges && settings.adaptiveEdgeColor != "zones") {
+            // Adaptativa con bordes de un solo color (portada / tema) o según tonos
+            drawEdges(
+                glowColor(settings.adaptiveEdgeColor, pulse, cover, primary, level),
+                adaptiveInten,
+                edgePx,
+                cornersPx ?: corners.get(),
+                edgeBlend,
+            )
+        } else if (adaptive && settings.glowEdges && light.ready) {
             drawAdaptiveEdges(
                 light.zones(), pulse.race, settings.adaptiveLook == "led", adaptiveInten,
                 adaptiveEdgePx, cornersPx ?: corners.get(), edgeBlend, ledDotPx,
@@ -449,13 +461,14 @@ fun Modifier.musicEdgeGlow(tint: Color?, corner: androidx.compose.ui.unit.Dp = 1
     return this.drawWithContent {
         drawContent()
         val corners = FloatArray(4) { cornerPx }
-        if (adaptive && light.ready) {
+        if (adaptive && light.ready && settings.adaptiveEdgeColor == "zones") {
             drawAdaptiveEdges(
                 light.zones(), pulse.race, false, intensity(pulse, settings) * pulse.play,
                 edgePx, corners, BlendMode.SrcOver, edgePx / 3,
             )
         } else {
-            drawEdges(glowColor(settings.animatedColorMode, pulse, tint ?: primary, primary), intensity(pulse, settings), edgePx, corners)
+            val mode = if (adaptive) settings.adaptiveEdgeColor else settings.animatedColorMode
+            drawEdges(glowColor(mode, pulse, tint ?: primary, primary), intensity(pulse, settings), edgePx, corners)
         }
     }
 }

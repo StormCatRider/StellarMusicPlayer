@@ -155,11 +155,41 @@ fun AppearanceSettings() {
         )
         Text("Colores", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 6.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SelectableChip("Según tonos 🎵", s.animatedColorMode == "tones") { SettingsStore.update { it.copy(animatedColorMode = "tones") } }
-            SelectableChip("Color de portada", s.animatedColorMode == "cover") { SettingsStore.update { it.copy(animatedColorMode = "cover") } }
-            SelectableChip("Color del tema", s.animatedColorMode == "theme") { SettingsStore.update { it.copy(animatedColorMode = "theme") } }
-            SelectableChip("Adaptativa ✨", s.animatedColorMode == "adaptive") { SettingsStore.update { it.copy(animatedColorMode = "adaptive") } }
+            // Tonos y Adaptativa se pueden juntar; Portada y Tema van solos
+            val adaptive = s.animatedColorMode == "adaptive"
+            val tonesOn = s.animatedColorMode == "tones" || (adaptive && s.adaptiveTones)
+            SelectableChip("Según tonos 🎵", tonesOn) {
+                SettingsStore.update {
+                    when {
+                        it.animatedColorMode == "adaptive" -> it.copy(adaptiveTones = !it.adaptiveTones)
+                        else -> it.copy(animatedColorMode = "tones")
+                    }
+                }
+            }
+            SelectableChip("Color de portada", s.animatedColorMode == "cover") {
+                SettingsStore.update { it.copy(animatedColorMode = "cover", adaptiveTones = false) }
+            }
+            SelectableChip("Color del tema", s.animatedColorMode == "theme") {
+                SettingsStore.update { it.copy(animatedColorMode = "theme", adaptiveTones = false) }
+            }
+            SelectableChip("Adaptativa ✨", adaptive) {
+                SettingsStore.update {
+                    when (it.animatedColorMode) {
+                        // Quitar Adaptativa: si Tonos estaba junto, se queda Tonos
+                        "adaptive" -> if (it.adaptiveTones) it.copy(animatedColorMode = "tones", adaptiveTones = false) else it
+                        // Tonos + Adaptativa juntas
+                        "tones" -> it.copy(animatedColorMode = "adaptive", adaptiveTones = true)
+                        else -> it.copy(animatedColorMode = "adaptive", adaptiveTones = false)
+                    }
+                }
+            }
         }
+        Text(
+            "Según tonos y Adaptativa se pueden combinar: el fondo de la portada también reacciona a la música",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (s.animatedColorMode == "adaptive" && s.adaptiveTones) AdaptiveTonesSettings()
         if (s.animatedColorMode == "adaptive") AdaptiveSettings()
         if (s.animatedColorMode == "tones") {
             Text(
@@ -224,6 +254,20 @@ private fun AdaptiveSettings() {
                 }
             }
         }
+    }
+    if (s.glowEdges) {
+        Text("Color de los bordes", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("zones" to "Por zonas", "cover" to "Color de portada", "theme" to "Color del tema", "tones" to "Según tonos 🎵")
+                .forEach { (id, label) ->
+                    SelectableChip(label, s.adaptiveEdgeColor == id) { SettingsStore.update { it.copy(adaptiveEdgeColor = id) } }
+                }
+        }
+        Text(
+            "Solo cambia la luz de las orillas de la pantalla; el halo y el fondo siguen siendo Adaptativos",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
     Text("Estilo de luz", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 6.dp)) {
@@ -473,4 +517,36 @@ private fun commonRoot(paths: List<String>): String {
         n = i
     }
     return parts.first().take(n).joinToString("/")
+}
+
+/** Adaptativa + Tonos: cómo se juntan en el fondo y con qué fuerza. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AdaptiveTonesSettings() {
+    val s by SettingsStore.state.collectAsState()
+    Text("Adaptativa + tonos (fondo)", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.padding(vertical = 6.dp),
+    ) {
+        listOf("freq" to "Zonas por frecuencia", "mix" to "Mezclar colores", "hue" to "Tonos cambian el matiz").forEach { (id, label) ->
+            SelectableChip(label, s.adaptiveTonesMode == id) { SettingsStore.update { it.copy(adaptiveTonesMode = id) } }
+        }
+    }
+    Text(
+        when (s.adaptiveTonesMode) {
+            "mix" -> "Los colores de la portada se mezclan con los de los tonos: graves cálidos, agudos fríos"
+            "hue" -> "Los colores de la portada se vuelven más cálidos con los graves y más fríos con los agudos"
+            else -> "Colores de la portada; arriba brilla con los agudos, en medio con los medios y abajo con los graves"
+        },
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Text("Fuerza de los tonos: ${(s.adaptiveTonesMix * 100).roundToInt()}%", style = MaterialTheme.typography.labelLarge)
+    Slider(
+        value = s.adaptiveTonesMix,
+        onValueChange = { v -> SettingsStore.update { it.copy(adaptiveTonesMix = v) } },
+        valueRange = 0.1f..1f,
+    )
 }

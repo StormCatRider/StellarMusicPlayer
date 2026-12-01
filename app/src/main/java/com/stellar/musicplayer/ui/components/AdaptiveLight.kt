@@ -23,7 +23,10 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.core.graphics.ColorUtils
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
@@ -260,7 +263,7 @@ internal fun DrawScope.drawAdaptiveEdges(
  */
 internal fun DrawScope.drawAdaptiveFill(
     light: AdaptiveLight, fills: Set<String>, race: Float, inten: Float, bass: Float, time: Float, speed: Float,
-    bg: Color, isDark: Boolean, level: String,
+    bg: Color, isDark: Boolean, level: String, tones: ToneFx? = null,
 ) {
     val zones = light.zones()
     if (zones.isEmpty()) return
@@ -277,8 +280,10 @@ internal fun DrawScope.drawAdaptiveFill(
                 dstOffset = androidx.compose.ui.unit.IntOffset.Zero,
                 dstSize = androidx.compose.ui.unit.IntSize(size.width.toInt() + 1, size.height.toInt() + 1),
                 alpha = alpha,
+                colorFilter = tones?.imageFilter(light),
                 filterQuality = androidx.compose.ui.graphics.FilterQuality.Low, // bilineal = difuminado suave
             )
+            tones?.imageOverlay(light)?.let { drawRect(it, alpha = alpha * tones.mix * 0.55f) }
         }
     }
     if ("blobs" in fills) {
@@ -288,9 +293,10 @@ internal fun DrawScope.drawAdaptiveFill(
             val x = blob.x * size.width + sin(time * 0.21f * sp + i * 1.7f) * drift
             val y = blob.y * size.height + cos(time * 0.17f * sp + i * 2.3f) * drift
             val rad = size.width * (0.35f + 0.75f * sqrt(blob.weight)) * (1f + 0.22f * bass * inten)
+            val col = tones?.color(blob.color) ?: blob.color
             drawCircle(
                 Brush.radialGradient(
-                    listOf(blob.color.copy(alpha = alpha), blob.color.copy(alpha = 0f)),
+                    listOf(col.copy(alpha = alpha), col.copy(alpha = 0f)),
                     center = Offset(x, y), radius = rad,
                 ),
                 radius = rad, center = Offset(x, y),
@@ -298,10 +304,23 @@ internal fun DrawScope.drawAdaptiveFill(
         }
     }
     if ("edges" in fills) {
-        val readable: (Color) -> Color = { col ->
+        val readable: (Color) -> Color = { raw ->
+            val col = tones?.color(raw) ?: raw
             if (level == "sober") col else Color(CoverColor.background(col.toArgb(), isDark, level, strong = true))
         }
         drawRect(adaptiveBrush(zones, race, false, c, size.width / 2, size.height / 2, readable), alpha = alpha)
+    }
+    // Zonas por frecuencia: arriba brilla con agudos, en medio con medios, abajo con graves
+    if (tones?.mode == "freq") {
+        fun dim(v: Float) = ((1f - v.coerceIn(0f, 1f)) * 0.8f * tones.mix).coerceIn(0f, 0.9f)
+        val p = tones.pulse
+        drawRect(
+            Brush.verticalGradient(
+                0f to bg.copy(alpha = dim(p.high)),
+                0.5f to bg.copy(alpha = dim(p.mid)),
+                1f to bg.copy(alpha = dim(p.low)),
+            )
+        )
     }
     // Centro más oscuro para que se lea el texto
     drawRect(
@@ -420,4 +439,55 @@ fun rememberCharging(): Boolean {
         onDispose { runCatching { context.unregisterReceiver(receiver) } }
     }
     return charging
+}
+
+
+/**
+ * Adaptativa + Tonos (solo en el fondo). Tres formas de juntarlas:
+ * - "freq": los colores siguen siendo de la portada; arriba brilla con agudos, en medio con medios
+ *   y abajo con graves (como el modo música de una tira Govee).
+ * - "mix": cada color de la portada se mezcla con el color de los tonos (graves cálido, agudos frío).
+ * - "hue": los tonos giran el matiz de los colores de la portada (más cálidos con graves, más fríos con agudos).
+ * [mix] = fuerza (0..1).
+ */
+internal class ToneFx(val mode: String, val mix: Float, val pulse: AudioPulse, val level: String, val theme: Color) {
+    fun color(c: Color): Color = when (mode) {
+        "mix" -> lerp(c, glowColor("tones", pulse, c, theme, "sober"), mix)
+        "hue" -> lerp(c, glowColor("tones", pulse, c, theme, if (level == "neon") "neon" else "vivid"), (0.4f + 0.6f * mix))
+        else -> c
+    }
+
+    /** Portada difuminada (imagen): el giro de matiz se hace con una matriz de color. */
+    fun imageFilter(light: AdaptiveLight): ColorFilter? {
+        if (mode != "hue") return null
+        val avg = light.average() ?: return null
+        val target = color(avg)
+        val h0 = FloatArray(3).also { ColorUtils.colorToHSL(avg.toArgb(), it) }[0]
+        val h1 = FloatArray(3).also { ColorUtils.colorToHSL(target.toArgb(), it) }[0]
+        var d = h1 - h0
+        if (d > 180f) d -= 360f
+        if (d < -180f) d += 360f
+        return ColorFilter.colorMatrix(hueRotation(d))
+    }
+
+    /** Portada difuminada (imagen) en modo mezcla: capa del color de los tonos encima. */
+    fun imageOverlay(light: AdaptiveLight): Color? {
+        if (mode != "mix") return null
+        val avg = light.average() ?: return null
+        return glowColor("tones", pulse, avg, theme, "sober")
+    }
+}
+
+/** Matriz de giro de matiz (la misma que usa CSS hue-rotate). */
+private fun hueRotation(deg: Float): ColorMatrix {
+    val a = Math.toRadians(deg.toDouble())
+    val c = cos(a).toFloat(); val s = sin(a).toFloat()
+    return ColorMatrix(
+        floatArrayOf(
+            0.213f + c * 0.787f - s * 0.213f, 0.715f - c * 0.715f - s * 0.715f, 0.072f - c * 0.072f + s * 0.928f, 0f, 0f,
+            0.213f - c * 0.213f + s * 0.143f, 0.715f + c * 0.285f + s * 0.140f, 0.072f - c * 0.072f - s * 0.283f, 0f, 0f,
+            0.213f - c * 0.213f - s * 0.787f, 0.715f - c * 0.715f + s * 0.715f, 0.072f + c * 0.928f + s * 0.072f, 0f, 0f,
+            0f, 0f, 0f, 1f, 0f,
+        )
+    )
 }
