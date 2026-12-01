@@ -70,6 +70,10 @@ data class Settings(
     val adaptiveSize: Float = 0.55f,
     /** Adaptativa: velocidad de la carrera (0..1). */
     val adaptiveSpeed: Float = 0.5f,
+    /** Adaptativa: cómo se elige el color de cada zona: "wedge" (por zonas) o "palette" (paleta). */
+    val adaptiveSampling: String = "wedge",
+    /** Adaptativa, fondo (combinables): "blur" (portada difuminada), "blobs" (manchas), "edges" (bordes proyectados). */
+    val adaptiveFills: Set<String> = setOf("blur"),
     /** Adaptativa: halo alrededor de la portada / vinilo. */
     val glowHalo: Boolean = true,
     /** Adaptativa: solo encender la luz mientras el teléfono carga (ahorro de batería). */
@@ -153,6 +157,8 @@ object SettingsStore {
             adaptiveZones = prefs.getInt("adaptiveZones", d.adaptiveZones).coerceIn(3, 16),
             adaptiveSize = prefs.getFloat("adaptiveSize", d.adaptiveSize),
             adaptiveSpeed = prefs.getFloat("adaptiveSpeed", d.adaptiveSpeed),
+            adaptiveSampling = prefs.getString("adaptiveSampling", d.adaptiveSampling) ?: d.adaptiveSampling,
+            adaptiveFills = prefs.getStringSet("adaptiveFills", d.adaptiveFills)!!.toSet(),
             glowHalo = prefs.getBoolean("glowHalo", d.glowHalo),
             glowOnlyCharging = prefs.getBoolean("glowOnlyCharging", d.glowOnlyCharging),
             showMixReasons = prefs.getBoolean("showMixReasons", d.showMixReasons),
@@ -195,6 +201,8 @@ object SettingsStore {
             .putInt("adaptiveZones", s.adaptiveZones)
             .putFloat("adaptiveSize", s.adaptiveSize)
             .putFloat("adaptiveSpeed", s.adaptiveSpeed)
+            .putString("adaptiveSampling", s.adaptiveSampling)
+            .putStringSet("adaptiveFills", HashSet(s.adaptiveFills))
             .putBoolean("glowHalo", s.glowHalo)
             .putBoolean("glowOnlyCharging", s.glowOnlyCharging)
             .putBoolean("showMixReasons", s.showMixReasons)

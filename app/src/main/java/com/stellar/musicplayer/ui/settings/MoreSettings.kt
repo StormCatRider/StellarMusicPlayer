@@ -197,10 +197,34 @@ private fun AdaptiveSettings() {
     val s by SettingsStore.state.collectAsState()
     Text(
         "Como la tira LED detrás de una TV: cada lado de la luz toma el color de ese lado de la portada. " +
-            "En pausa se apaga y al cambiar de canción los colores nuevos barren el borde.",
+            "En pausa se apaga.",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
+    Text("Cómo se toma el color", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 6.dp)) {
+        SelectableChip("Por zonas", s.adaptiveSampling == "wedge") { SettingsStore.update { it.copy(adaptiveSampling = "wedge") } }
+        SelectableChip("Paleta", s.adaptiveSampling == "palette") { SettingsStore.update { it.copy(adaptiveSampling = "palette") } }
+    }
+    Text(
+        if (s.adaptiveSampling == "palette") "Cada lado usa el color principal de la portada más parecido: menos colores, más limpios"
+        else "Cada lado mira desde el centro hacia su orilla y toma el color con más presencia (ignora marcos blancos/negros)",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    if (s.glowFill) {
+        Text("Fondo (puedes combinar)", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("blur" to "Portada difuminada", "blobs" to "Manchas de color", "edges" to "Bordes proyectados").forEach { (id, label) ->
+                SelectableChip(label, id in s.adaptiveFills) {
+                    SettingsStore.update {
+                        val next = if (id in it.adaptiveFills) it.adaptiveFills - id else it.adaptiveFills + id
+                        it.copy(adaptiveFills = next.ifEmpty { setOf("blur") })
+                    }
+                }
+            }
+        }
+    }
     Text("Estilo de luz", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 6.dp)) {
         SelectableChip("Suave", s.adaptiveLook == "soft") { SettingsStore.update { it.copy(adaptiveLook = "soft") } }
@@ -219,8 +243,8 @@ private fun AdaptiveSettings() {
         onValueChange = { v -> SettingsStore.update { it.copy(adaptiveSize = v) } },
         valueRange = 0f..1f,
     )
-    if ("race" in s.glowStyles) {
-        Text("Velocidad de la carrera: ${(s.adaptiveSpeed * 100).roundToInt()}%", style = MaterialTheme.typography.labelLarge)
+    if ("race" in s.glowStyles || "blobs" in s.adaptiveFills) {
+        Text("Velocidad (carrera y manchas): ${(s.adaptiveSpeed * 100).roundToInt()}%", style = MaterialTheme.typography.labelLarge)
         Slider(
             value = s.adaptiveSpeed,
             onValueChange = { v -> SettingsStore.update { it.copy(adaptiveSpeed = v) } },

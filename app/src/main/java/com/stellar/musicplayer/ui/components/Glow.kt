@@ -62,6 +62,8 @@ class AudioPulse {
     var play by mutableFloatStateOf(1f)
     /** Carrera (Adaptativa): desplazamiento de los colores alrededor del borde, 0..1 = una vuelta. */
     var race by mutableFloatStateOf(0f)
+    /** Reloj (s) que avanza mientras suena: para que las manchas floten. */
+    var time by mutableFloatStateOf(0f)
 }
 
 val LocalAudioPulse = staticCompositionLocalOf { AudioPulse() }
@@ -118,6 +120,7 @@ fun rememberAudioPulse(enabled: Boolean, isPlaying: Boolean = true): AudioPulse 
 
             // Pausa: la luz se apaga suave (~0.4 s); al reanudar vuelve igual
             pulse.play = ema(pulse.play, if (playing) 1f else 0f, 0.4f)
+            if (playing) pulse.time += dt
             // Carrera: una vuelta cada ~4–30 s según la velocidad
             if ("race" in styles && playing) {
                 val rps = 0.035f + 0.22f * s.adaptiveSpeed.coerceIn(0f, 1f)
@@ -158,6 +161,39 @@ fun rememberAudioPulse(enabled: Boolean, isPlaying: Boolean = true): AudioPulse 
         }
     }
     return pulse
+}
+
+/**
+ * Pulso para la vista previa de Aspecto: si hay música sonando copia el pulso real; si no,
+ * simula una respiración suave para que se vea el efecto mientras mueves los ajustes.
+ */
+@Composable
+fun rememberPreviewPulse(real: AudioPulse): AudioPulse {
+    val demo = remember { AudioPulse() }
+    LaunchedEffect(real) {
+        var last = 0L
+        var t = 0f
+        while (true) {
+            val now = withFrameNanos { it }
+            val dt = if (last == 0L) 0.016f else ((now - last) / 1e9f).coerceIn(0.001f, 0.1f)
+            last = now
+            if (real.play > 0.5f && real.intensity > 0.02f) {
+                demo.intensity = real.intensity; demo.low = real.low; demo.mid = real.mid; demo.high = real.high
+                demo.play = 1f; demo.race = real.race; demo.time = real.time
+            } else {
+                t += dt
+                val s = SettingsStore.state.value
+                demo.intensity = 0.6f + 0.25f * sin(t * 1.5f)
+                demo.low = 0.5f + 0.45f * sin(t * 2.2f)
+                demo.mid = 0.5f + 0.45f * sin(t * 1.3f + 1f)
+                demo.high = 0.5f + 0.45f * sin(t * 1.8f + 2f)
+                demo.play = 1f
+                demo.time += dt
+                if ("race" in s.glowStyles) demo.race = (demo.race + dt * (0.035f + 0.22f * s.adaptiveSpeed)) % 1f
+            }
+        }
+    }
+    return demo
 }
 
 /** Color de la portada según el criterio elegido en Ajustes (más vivo / más presente / más suave). */
@@ -315,7 +351,13 @@ fun rememberGlowTint(tint: Color?): Color? {
  * brillo que pulsa con la música (todo el fondo y/o bordes).
  */
 @Composable
-fun Modifier.musicBackground(tint: Color?, allowFill: Boolean = true): Modifier {
+fun Modifier.musicBackground(
+    tint: Color?,
+    allowFill: Boolean = true,
+    /** Vista previa: escala de los grosores de luz y esquinas propias (px). */
+    scale: Float = 1f,
+    cornersPx: FloatArray? = null,
+): Modifier {
     val settings by SettingsStore.state.collectAsState()
     val pulse = LocalAudioPulse.current
     val isDark = LocalStellarPalette.current.isDark
@@ -332,12 +374,12 @@ fun Modifier.musicBackground(tint: Color?, allowFill: Boolean = true): Modifier 
     val staticTop = if (settings.coverTint && staticTint != null) staticTint else bg
     val staticStop = when (level) { "neon" -> 0.95f; "vivid" -> 0.88f; else -> 0.8f }
     val density = androidx.compose.ui.platform.LocalDensity.current
-    val edgePx = with(density) { 34.dp.toPx() }
+    val edgePx = with(density) { 34.dp.toPx() } * scale
     val adaptive = settings.adaptiveOn()
     val light = LocalAdaptiveLight.current
     val corners = rememberScreenCorners()
-    val adaptiveEdgePx = with(density) { (18.dp + 40.dp * settings.adaptiveSize).toPx() }
-    val ledDotPx = with(density) { 3.dp.toPx() }
+    val adaptiveEdgePx = with(density) { (18.dp + 40.dp * settings.adaptiveSize).toPx() } * scale
+    val ledDotPx = with(density) { 3.dp.toPx() } * scale
     // En tema oscuro la luz se suma como luz real (Screen); en tema claro se pinta normal.
     val edgeBlend = if (!sober && isDark) BlendMode.Screen else BlendMode.SrcOver
 
@@ -347,7 +389,10 @@ fun Modifier.musicBackground(tint: Color?, allowFill: Boolean = true): Modifier 
         if (allowFill) {
             drawRect(bg)
             if (adaptive && settings.glowFill && light.ready) {
-                drawAdaptiveFill(light.zones(), pulse.race, adaptiveInten, bg, isDark, level)
+                drawAdaptiveFill(
+                    light, settings.adaptiveFills, pulse.race, adaptiveInten, pulse.low, pulse.time,
+                    settings.adaptiveSpeed, bg, isDark, level,
+                )
             } else if (animated && settings.glowFill) {
                 val inten = lightCurve(intensity(pulse, settings), level)
                 val raw = glowColor(settings.animatedColorMode, pulse, cover, primary, level)
@@ -374,14 +419,14 @@ fun Modifier.musicBackground(tint: Color?, allowFill: Boolean = true): Modifier 
         if (adaptive && settings.glowEdges && light.ready) {
             drawAdaptiveEdges(
                 light.zones(), pulse.race, settings.adaptiveLook == "led", adaptiveInten,
-                adaptiveEdgePx, corners.get(), edgeBlend, ledDotPx,
+                adaptiveEdgePx, cornersPx ?: corners.get(), edgeBlend, ledDotPx,
             )
         } else if (animated && settings.glowEdges) {
             drawEdges(
                 glowColor(settings.animatedColorMode, pulse, cover, primary, level),
                 lightCurve(intensity(pulse, settings), level),
                 edgePx,
-                corners.get(),
+                cornersPx ?: corners.get(),
                 edgeBlend,
             )
         }

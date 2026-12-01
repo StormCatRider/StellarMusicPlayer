@@ -1,7 +1,7 @@
 # CONTEXT.md — Stellar Music Player
 
 > **Para chats nuevos:** adjunta este archivo al inicio para continuar el proyecto sin repetir todo.
-> Última actualización: 1 dic 2026 · Rama `feature/adaptativa-cola-gatos` (Adaptativa, gatos ×5, cola real, EQ sin golpe).
+> Última actualización: 1 dic 2026 · PR #14 con merge · Rama `feature/aspecto-fondo-govee` (pantalla Aspecto, fondo tipo Govee, nuevo muestreo).
 
 ---
 
@@ -143,6 +143,7 @@
 - **13 temas:** Walkman (por defecto), Normal oscuro, Normal claro, Clásico, Pastel, Cyberpunk, Media noche, Océano, Bosque, Atardecer, Sakura, Monocromo y Ámbar retro.
 - **Editor de temas propios:** 7 colores, HSV o hex, con vista previa.
 - Los temas están en **su propia pantalla** (`ThemePickerDialog`). En Ajustes solo se ve el tema actual y el botón "Cambiar".
+- **Pantalla Aspecto** (Ajustes → Aspecto, `ui/settings/AppearanceScreen.kt`): portada y color, fondo animado y luz (`AppearanceSettings`), con **vista previa en vivo** arriba: mini teléfono con la canción actual (o la portada de ejemplo `stellar_vinyl_cat` si no suena nada). En pausa la vista previa "respira" sola (`rememberPreviewPulse`). `musicBackground` acepta `scale` y `cornersPx` para la miniatura.
 - **Icono de la app según el tema:**
   - 13 logos hechos por el usuario con ChatGPT.
   - Un `activity-alias` por tema, más `LauncherDefault` con el logo original.
@@ -173,12 +174,17 @@
   - Estilos extra: **Fijo** y **Carrera** (solo Adaptativa).
   - **Solo mientras carga** (ahorro de batería), opcional.
 - **Iluminación Adaptativa ✨** (tipo Govee; un modo de color más, junto a tonos/portada/tema):
-  - El borde de la portada se divide en N zonas por lado (3–16, por defecto 8) y cada lado de la luz toma el color de su lado (`AdaptiveColors`, orden del reloj desde arriba-izq).
-  - Colores **precalculados en caché** (SharedPreferences `stellar_adaptive_colors`, ~128 bytes por portada) → no se analiza la imagen al volver a sonar.
+  - N zonas por lado (3–16, por defecto 8), orden del reloj desde arriba-izq (`AdaptiveColors`).
+  - **Muestreo v2** (la v1 solo leía la orilla y no representaba la portada):
+    - **Por zonas** (`wedge`): cada zona mira una cuña desde el centro hacia su lado y toma el matiz con más presencia (12 matices + neutro), pesando colores vivos y luminosidad media; ignora marcos de 2 px.
+    - **Paleta** (`palette`): lo mismo, ajustado al color más cercano de la paleta principal (≤6 colores).
+  - Análisis **en caché** (SharedPreferences `stellar_adaptive_colors`, versión 2, ≈0.8 KB por portada): zonas + cuadrícula 8×8 + manchas.
+  - **Fondo combinable**: Portada difuminada (cuadrícula 8×8 estirada con filtro bilineal), Manchas de color (colores de la paleta en su lugar de la portada; flotan y crecen con los graves) y Bordes proyectados. Brillo con los estilos de siempre; centro oscurecido para leer.
+  - Sin barrido entre canciones (se quitó: se veía raro).
   - Se dibuja con un `sweepGradient` que mapea cada ángulo a su zona (`AdaptiveLight.kt`), así sigue esquinas redondeadas y el círculo del vinilo.
   - Dónde: halo alrededor de la portada, todo el fondo (centro oscuro para leer) y bordes; también halo del vinilo (fijo, no gira).
   - Estilo **Suave** o **LEDs neón** (segmentos visibles); tamaño y velocidad de carrera ajustables.
-  - **En pausa se apaga**; al cambiar de canción los colores nuevos **barren** el borde (0.9 s).
+  - **En pausa se apaga**; al cambiar de canción cambia de inmediato.
   - Sin portada: colores del tema. El mini reproductor la usa en sus bordes.
   - Se ve en Inicio, la pantalla de canción, el mini reproductor y el vinilo.
   - El audio se analiza con `TeeAudioProcessor` + `LevelTap`, sin micrófono y con unos 180 ms de compensación de latencia.
@@ -307,3 +313,4 @@ app/src/main/java/com/stellar/musicplayer/
 | 1.7 | #12 | Búsqueda en Inicio; controles de sincronizar letras arriba |
 | 1.1.5 (antes "1.8") | #13 | Intensidad del color: Sobrio / Vivo / Neón para fondo y luz animada |
 | (pendiente) | — | Iluminación Adaptativa, bordes redondeados, gatos ×5, cola real con arrastre y deshacer, ¿por qué esta canción?, EQ sin golpe |
+| (pendiente) | — | Pantalla Aspecto con vista previa; fondo tipo Govee (difuminada/manchas/bordes); muestreo por cuñas o paleta; sin barrido |
