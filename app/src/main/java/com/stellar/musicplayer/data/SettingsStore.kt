@@ -74,6 +74,14 @@ data class Settings(
     val adaptiveSampling: String = "wedge",
     /** Adaptativa, fondo (combinables): "blur" (portada difuminada), "blobs" (manchas), "edges" (bordes proyectados). */
     val adaptiveFills: Set<String> = setOf("blur"),
+    /** Adaptativa + Tonos (fondo): el fondo Adaptativo también reacciona a graves/medios/agudos. */
+    val adaptiveTones: Boolean = false,
+    /** Cómo se juntan: "freq" (zonas por frecuencia), "mix" (mezclar colores), "hue" (tonos cambian el matiz). */
+    val adaptiveTonesMode: String = "freq",
+    /** Fuerza de la mezcla con los tonos (0..1). */
+    val adaptiveTonesMix: Float = 0.5f,
+    /** Adaptativa, color de los bordes de pantalla: "zones" (por zonas), "cover", "theme" o "tones". */
+    val adaptiveEdgeColor: String = "zones",
     /** Adaptativa: halo alrededor de la portada / vinilo. */
     val glowHalo: Boolean = true,
     /** Adaptativa: solo encender la luz mientras el teléfono carga (ahorro de batería). */
@@ -159,6 +167,10 @@ object SettingsStore {
             adaptiveSpeed = prefs.getFloat("adaptiveSpeed", d.adaptiveSpeed),
             adaptiveSampling = prefs.getString("adaptiveSampling", d.adaptiveSampling) ?: d.adaptiveSampling,
             adaptiveFills = prefs.getStringSet("adaptiveFills", d.adaptiveFills)!!.toSet(),
+            adaptiveTones = prefs.getBoolean("adaptiveTones", d.adaptiveTones),
+            adaptiveTonesMode = prefs.getString("adaptiveTonesMode", d.adaptiveTonesMode) ?: d.adaptiveTonesMode,
+            adaptiveTonesMix = prefs.getFloat("adaptiveTonesMix", d.adaptiveTonesMix),
+            adaptiveEdgeColor = prefs.getString("adaptiveEdgeColor", d.adaptiveEdgeColor) ?: d.adaptiveEdgeColor,
             glowHalo = prefs.getBoolean("glowHalo", d.glowHalo),
             glowOnlyCharging = prefs.getBoolean("glowOnlyCharging", d.glowOnlyCharging),
             showMixReasons = prefs.getBoolean("showMixReasons", d.showMixReasons),
@@ -203,6 +215,10 @@ object SettingsStore {
             .putFloat("adaptiveSpeed", s.adaptiveSpeed)
             .putString("adaptiveSampling", s.adaptiveSampling)
             .putStringSet("adaptiveFills", HashSet(s.adaptiveFills))
+            .putBoolean("adaptiveTones", s.adaptiveTones)
+            .putString("adaptiveTonesMode", s.adaptiveTonesMode)
+            .putFloat("adaptiveTonesMix", s.adaptiveTonesMix)
+            .putString("adaptiveEdgeColor", s.adaptiveEdgeColor)
             .putBoolean("glowHalo", s.glowHalo)
             .putBoolean("glowOnlyCharging", s.glowOnlyCharging)
             .putBoolean("showMixReasons", s.showMixReasons)

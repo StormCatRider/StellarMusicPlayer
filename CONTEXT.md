@@ -1,7 +1,7 @@
 # CONTEXT.md — Stellar Music Player
 
 > **Para chats nuevos:** adjunta este archivo al inicio para continuar el proyecto sin repetir todo.
-> Última actualización: 1 dic 2026 · PR #14 con merge · Rama `feature/aspecto-fondo-govee` (pantalla Aspecto, fondo tipo Govee, nuevo muestreo).
+> Última actualización: 1 dic 2026 · PR #14 y #15 con merge · Rama `feature/adaptativa-tonos` (Adaptativa + Tonos, color de bordes).
 
 ---
 
@@ -181,6 +181,8 @@
   - Análisis **en caché** (SharedPreferences `stellar_adaptive_colors`, versión 2, ≈0.8 KB por portada): zonas + cuadrícula 8×8 + manchas.
   - **Fondo combinable**: Portada difuminada (cuadrícula 8×8 estirada con filtro bilineal), Manchas de color (colores de la paleta en su lugar de la portada; flotan y crecen con los graves) y Bordes proyectados. Brillo con los estilos de siempre; centro oscurecido para leer.
   - Sin barrido entre canciones (se quitó: se veía raro).
+  - **Adaptativa + Tonos** (chips combinables; solo afecta el **fondo**, `ToneFx`): Zonas por frecuencia (arriba agudos, medio medios, abajo graves), Mezclar colores (con el color de tonos sobrio) o Tonos cambian el matiz (matriz hue-rotate en la portada difuminada). Deslizador de fuerza. Portada/Tema siguen siendo exclusivos.
+  - **Color de los bordes** en Adaptativa (`adaptiveEdgeColor`): Por zonas, Color de portada, Color del tema o Según tonos (también el mini reproductor). El halo y el fondo siguen Adaptativos.
   - Se dibuja con un `sweepGradient` que mapea cada ángulo a su zona (`AdaptiveLight.kt`), así sigue esquinas redondeadas y el círculo del vinilo.
   - Dónde: halo alrededor de la portada, todo el fondo (centro oscuro para leer) y bordes; también halo del vinilo (fijo, no gira).
   - Estilo **Suave** o **LEDs neón** (segmentos visibles); tamaño y velocidad de carrera ajustables.
@@ -314,3 +316,4 @@ app/src/main/java/com/stellar/musicplayer/
 | 1.1.5 (antes "1.8") | #13 | Intensidad del color: Sobrio / Vivo / Neón para fondo y luz animada |
 | (pendiente) | — | Iluminación Adaptativa, bordes redondeados, gatos ×5, cola real con arrastre y deshacer, ¿por qué esta canción?, EQ sin golpe |
 | (pendiente) | — | Pantalla Aspecto con vista previa; fondo tipo Govee (difuminada/manchas/bordes); muestreo por cuñas o paleta; sin barrido |
+| (pendiente) | — | Adaptativa + Tonos combinables en el fondo; color de bordes elegible en Adaptativa |
