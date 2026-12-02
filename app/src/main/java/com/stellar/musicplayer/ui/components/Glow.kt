@@ -59,6 +59,13 @@ class AudioPulse {
     var low by mutableFloatStateOf(0f)
     var mid by mutableFloatStateOf(0f)
     var high by mutableFloatStateOf(0f)
+    /**
+     * Promedio lento (~5 s) de cada banda. Sirve para ver qué banda está "por encima de lo normal"
+     * en esta canción: así los tonos se notan aunque la mezcla de graves/medios/agudos casi no cambie.
+     */
+    var lowAvg by mutableFloatStateOf(0f)
+    var midAvg by mutableFloatStateOf(0f)
+    var highAvg by mutableFloatStateOf(0f)
     var intensity by mutableFloatStateOf(0f)
     /** 1 = sonando, 0 = en pausa (con fundido). La Adaptativa se apaga en pausa. */
     var play by mutableFloatStateOf(1f)
@@ -140,11 +147,20 @@ fun rememberAudioPulse(enabled: Boolean, isPlaying: Boolean = true): AudioPulse 
             }
             beatEnv = ema(beatEnv, 0f, lerp(1.4f, 0.45f))
 
-            // Tonos (color): más lentos en "ola de color"
-            val tauColor = if ("wave" in styles) lerp(3.0f, 1.0f) else lerp(1.2f, 0.35f)
+            // Tonos (color): más lentos en "ola de color"; con "pulso en golpes" cambian al ritmo
+            val tauColor = when {
+                "wave" in styles -> lerp(3.0f, 1.0f)
+                "beat" in styles -> lerp(0.5f, 0.18f)
+                else -> lerp(1.2f, 0.35f)
+            }
             pulse.low = ema(pulse.low, f?.low ?: 0f, tauColor)
             pulse.mid = ema(pulse.mid, f?.mid ?: 0f, tauColor)
             pulse.high = ema(pulse.high, f?.high ?: 0f, tauColor)
+            if (playing) {
+                pulse.lowAvg = ema(pulse.lowAvg, pulse.low, 5f)
+                pulse.midAvg = ema(pulse.midAvg, pulse.mid, 5f)
+                pulse.highAvg = ema(pulse.highAvg, pulse.high, 5f)
+            }
 
             // Mezcla de estilos
             var target = 0.15f
@@ -253,14 +269,40 @@ private fun rotateToward(hue: Float, target: Float, maxDeg: Float): Float {
 }
 
 /** Color del brillo según el modo elegido. [level] = intensidad del color ("sober", "vivid", "neon"). */
-fun glowColor(mode: String, pulse: AudioPulse, cover: Color, theme: Color, level: String = "sober"): Color = when (mode) {
+/**
+ * Peso de cada banda (graves, medios, agudos) para los tonos.
+ * [contrast] = 0: como siempre (volumen de cada banda). Más alto: cuenta qué tan por encima de su
+ * promedio va cada banda y exagera la diferencia, así la banda que "manda" se nota mucho más.
+ */
+fun toneWeights(pulse: AudioPulse, contrast: Float = 0f): FloatArray {
+    if (contrast <= 0f) return floatArrayOf(pulse.low + 0.05f, pulse.mid + 0.05f, pulse.high + 0.05f)
+    val rel = floatArrayOf(
+        pulse.low / (pulse.lowAvg + 0.03f),
+        pulse.mid / (pulse.midAvg + 0.03f),
+        pulse.high / (pulse.highAvg + 0.03f),
+    )
+    val k = contrast.coerceIn(0f, 1f)
+    val exp = 1f + 4f * k
+    val mx = maxOf(rel[0], rel[1], rel[2], 0.001f)
+    return FloatArray(3) { i ->
+        // Mezcla entre el peso de siempre y el relativo exagerado
+        val plain = arrayOf(pulse.low, pulse.mid, pulse.high)[i] + 0.05f
+        val boosted = (rel[i] / mx).coerceIn(0f, 1f).pow(exp) + 0.02f
+        plain * (1f - k) + boosted * k
+    }
+}
+
+fun glowColor(
+    mode: String, pulse: AudioPulse, cover: Color, theme: Color, level: String = "sober", contrast: Float = 0f,
+): Color = when (mode) {
     "cover", "adaptive" -> cover
     "theme" -> theme
     else -> if (level == "sober") {
         // Sobrio (como antes): graves = cálido, medios = portada, agudos = frío, mezclados en RGB
-        val wl = pulse.low + 0.05f
-        val wm = pulse.mid + 0.05f
-        val wh = pulse.high + 0.05f
+        val w = toneWeights(pulse, contrast)
+        val wl = w[0]
+        val wm = w[1]
+        val wh = w[2]
         val t = wl + wm + wh
         Color(
             red = (Warm.red * wl + cover.red * wm + Cool.red * wh) / t,
@@ -272,9 +314,10 @@ fun glowColor(mode: String, pulse: AudioPulse, cover: Color, theme: Color, level
         // y se mezclan por matiz, así nunca se vuelven grises.
         val hsl = FloatArray(3)
         ColorUtils.colorToHSL(cover.toArgb(), hsl)
-        val span = if (level == "neon") 55f else 40f
+        // Con más contraste, los tonos se alejan más del color de la portada (hasta ~2×)
+        val span = (if (level == "neon") 55f else 40f) * (1f + contrast.coerceIn(0f, 1f))
         val hues = floatArrayOf(rotateToward(hsl[0], WarmHue, span), hsl[0], rotateToward(hsl[0], CoolHue, span))
-        val ws = floatArrayOf(pulse.low + 0.05f, pulse.mid + 0.05f, pulse.high + 0.05f)
+        val ws = toneWeights(pulse, contrast)
         var x = 0f; var y = 0f
         for (i in 0..2) {
             val r = Math.toRadians(hues[i].toDouble())

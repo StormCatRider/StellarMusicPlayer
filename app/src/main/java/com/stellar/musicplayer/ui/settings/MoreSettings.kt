@@ -554,4 +554,10 @@ private fun AdaptiveTonesSettings() {
         onValueChange = { v -> SettingsStore.update { it.copy(adaptiveTonesMix = v) } },
         valueRange = 0.1f..1f,
     )
+    Text(
+        "Más alto: el color cambia más y sigue a la banda que destaca en ese momento, " +
+            "aunque la canción sea pareja. Con \"Pulso suave en golpes\" el color cambia al ritmo.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }

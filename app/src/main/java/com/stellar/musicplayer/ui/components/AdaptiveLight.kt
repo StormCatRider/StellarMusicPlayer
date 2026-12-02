@@ -311,13 +311,15 @@ internal fun DrawScope.drawAdaptiveFill(
     }
     // Zonas por frecuencia: arriba brilla con agudos, en medio con medios, abajo con graves
     if (tones?.mode == "freq") {
-        fun dim(v: Float) = ((1f - v.coerceIn(0f, 1f)) * 0.8f * tones.mix).coerceIn(0f, 0.9f)
-        val p = tones.pulse
+        // La banda que va más por encima de su promedio queda encendida; las demás se oscurecen
+        val w = toneWeights(tones.pulse, tones.mix)
+        val mx = maxOf(w[0], w[1], w[2], 0.001f)
+        fun dim(v: Float) = ((1f - (v / mx).coerceIn(0f, 1f)) * 0.9f * tones.mix).coerceIn(0f, 0.92f)
         drawRect(
             Brush.verticalGradient(
-                0f to bg.copy(alpha = dim(p.high)),
-                0.5f to bg.copy(alpha = dim(p.mid)),
-                1f to bg.copy(alpha = dim(p.low)),
+                0f to bg.copy(alpha = dim(w[2])),
+                0.5f to bg.copy(alpha = dim(w[1])),
+                1f to bg.copy(alpha = dim(w[0])),
             )
         )
     }
@@ -447,12 +449,13 @@ fun rememberCharging(): Boolean {
  *   y abajo con graves (como una luz que sigue la música).
  * - "mix": cada color de la portada se mezcla con el color de los tonos (graves cálido, agudos frío).
  * - "hue": los tonos giran el matiz de los colores de la portada (más cálidos con graves, más fríos con agudos).
- * [mix] = fuerza (0..1).
+ * [mix] = fuerza (0..1). También sube el contraste: con más fuerza cuenta qué banda va por encima
+ * de su promedio en la canción, así el cambio se nota aunque la música sea pareja.
  */
 internal class ToneFx(val mode: String, val mix: Float, val pulse: AudioPulse, val level: String, val theme: Color) {
     fun color(c: Color): Color = when (mode) {
-        "mix" -> lerp(c, glowColor("tones", pulse, c, theme, "sober"), mix)
-        "hue" -> lerp(c, glowColor("tones", pulse, c, theme, if (level == "neon") "neon" else "vivid"), (0.4f + 0.6f * mix))
+        "mix" -> lerp(c, glowColor("tones", pulse, c, theme, "sober", contrast = mix), (0.25f + 0.75f * mix))
+        "hue" -> lerp(c, glowColor("tones", pulse, c, theme, if (level == "neon") "neon" else "vivid", contrast = mix), (0.4f + 0.6f * mix))
         else -> c
     }
 
@@ -473,7 +476,7 @@ internal class ToneFx(val mode: String, val mix: Float, val pulse: AudioPulse, v
     fun imageOverlay(light: AdaptiveLight): Color? {
         if (mode != "mix") return null
         val avg = light.average() ?: return null
-        return glowColor("tones", pulse, avg, theme, "sober")
+        return glowColor("tones", pulse, avg, theme, "sober", contrast = mix)
     }
 }
 

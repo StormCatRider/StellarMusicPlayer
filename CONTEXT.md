@@ -163,6 +163,7 @@
   - Fondo (`NeutralFill` + `drawNeutralFill` en `Glow.kt`): negra → su negro real en toda la pantalla (tema claro: gris legible); gris → degradado de su gris real; metal → metal cepillado (sombra/medio/brillo, luminancia ≤ ~0.22 en oscuro para que el texto se lea) con reflejo que se desliza y se aviva con los graves si el fondo animado está activo.
   - La luz (halo, bordes, vinilo, mini reproductor) usa el acento (título/logo, ≥1 % del área) o plata/oro/gris claro (`CoverColor.lightFor`). En Adaptativa con bordes "por zonas", las portadas neutras usan bordes de un color (el acento).
   - `rememberCoverInfo(song)` devuelve color + tipo; `musicBackground(tint, info = …)`. El widget usa el color real de estas portadas.
+- **Adaptativa + tonos más notorios:** `AudioPulse` guarda un promedio lento (~5 s) por banda (`lowAvg/midAvg/highAvg`). `toneWeights(pulse, contrast)` mezcla el peso de siempre con uno relativo (banda ÷ su promedio, normalizado y elevado a 1+4·contraste). `ToneFx` usa la "Fuerza de los tonos" como contraste: en matiz el giro llega hasta ~2×, en mezcla el color de tonos pesa más, y en zonas por frecuencia se enciende la banda que destaca. Con "Pulso suave en golpes" los tonos reaccionan más rápido (τ 0.5–0.18 s). El modo "tones" sin Adaptativa no cambia (contraste 0).
 - **Sin portada:** `Artwork` muestra el gato en el vinilo (`stellar_vinyl_cat`); mientras carga, un cuadro liso (sin parpadeo). El fondo sigue usando los colores del tema.
 - **Intensidad del color** (`colorVividness`): **Sobrio** (como antes), **Vivo** (por defecto) y **Neón**.
   - Hay dos colores: uno para el fondo con texto (`CoverColor.background`, luminancia limitada para que se lea) y otro solo para la luz (`CoverColor.glow`, más saturado y brillante).
@@ -325,4 +326,4 @@ app/src/main/java/com/stellar/musicplayer/
 | (pendiente) | — | Iluminación Adaptativa, bordes redondeados, gatos ×5, cola real con arrastre y deshacer, ¿por qué esta canción?, EQ sin golpe |
 | (pendiente) | — | Pantalla Aspecto con vista previa; fondo Adaptativo (difuminada/manchas/bordes); muestreo por cuñas o paleta; sin barrido |
 | (pendiente) | — | Adaptativa + Tonos combinables en el fondo; color de bordes elegible en Adaptativa |
-| (pendiente) | — | Portadas oscuras y metálicas (negro real, gris real, metal cepillado automático); gato en el vinilo como portada por defecto; sin Releases automáticos; textos sin alusiones a otros productos |
+| (pendiente) | — | Portadas oscuras y metálicas (negro real, gris real, metal cepillado automático); gato en el vinilo como portada por defecto; sin Releases automáticos; textos sin alusiones a otros productos; tonos más notorios en Adaptativa |
