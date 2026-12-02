@@ -284,7 +284,11 @@ fun SettingsScreen(onBack: () -> Unit) {
                     )
                     Column(Modifier.padding(start = 14.dp)) {
                         Text("Stellar Music Player", fontWeight = FontWeight.Bold)
-                        Text("Versión 1.0 · 100 % offline", style = MaterialTheme.typography.bodySmall)
+                        val version = remember {
+                            runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }
+                                .getOrNull() ?: "?"
+                        }
+                        Text("Versión $version · 100 % offline", style = MaterialTheme.typography.bodySmall)
                         Text(
                             "Diseño inspirado en el Walkman",
                             style = MaterialTheme.typography.bodySmall,
@@ -292,6 +296,28 @@ fun SettingsScreen(onBack: () -> Unit) {
                         )
                     }
                 }
+                // Donaciones
+                OutlinedButton(
+                    onClick = {
+                        runCatching {
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(KOFI_URL)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        }
+                    },
+                    modifier = Modifier.padding(top = 12.dp),
+                ) { Text("☕ Apoyar en Ko-fi") }
+                Text(
+                    "Tanto amó Dios al mundo que le envió a su Hijo único, para que todo el que crea en Él " +
+                        "no se pierda, sino tenga vida eterna.",
+                    style = MaterialTheme.typography.bodySmall,
+                    fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
+                    modifier = Modifier.padding(top = 14.dp),
+                )
+                Text(
+                    "Jn 3,16",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
             }
             Spacer(Modifier.height(24.dp))
         }
@@ -501,3 +527,6 @@ private fun ThemePickerDialog(onEdit: (StellarPalette) -> Unit, onDismiss: () ->
         }
     }
 }
+
+/** Página de Ko-fi para apoyar el desarrollo. */
+const val KOFI_URL = "https://ko-fi.com/stormcatrider"

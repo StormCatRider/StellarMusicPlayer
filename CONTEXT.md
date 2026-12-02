@@ -29,7 +29,8 @@
 - **Sin base de datos de terceros:** los ajustes van en SharedPreferences, las playlists son `.m3u` reales y las estadísticas usan SQLite nativo (`StatsDb`).
 - **GitHub Actions** (`.github/workflows/build-apk.yml`):
   - Corre `assembleDebug` con JDK 17 en **cada push a cualquier rama**.
-  - **Ya no publica Releases automáticamente.** Solo guarda el APK de prueba (debug) como artefacto. Las versiones las publica el autor a mano desde su PC, firmadas con su llave. El `versionName` sigue la versión más alta publicada y sube el último número (v1.1.4 → v1.1.5).
+  - **Versión:** está fija en `app/build.gradle.kts` (`appVersion`), Claude la sube en cada cambio y avisa cuál es; `versionCode` sale de ella (1.1.10 → 10110). Acerca de lee la versión real del APK.
+  - **Ya no publica Releases automáticamente.** Solo guarda el APK de prueba (debug) como artefacto. Las versiones las publica el autor a mano desde su PC, firmadas con su llave. 
   - **Así se verifica que compila** (en el entorno de Claude no hay Android SDK).
 - **Problemas del usuario en Android Studio (ya resueltos):**
   1. Android Studio 2026 trae **Java 25** → error "Unsupported class file major version 69". **Solución:** *Settings → Build Tools → Gradle → Gradle JDK* = 17 o 21.
@@ -165,6 +166,7 @@
   - `rememberCoverInfo(song)` devuelve color + tipo; `musicBackground(tint, info = …)`. El widget usa el color real de estas portadas.
 - **Adaptativa + tonos más notorios:** `AudioPulse` guarda un promedio lento (~5 s) por banda (`lowAvg/midAvg/highAvg`). `toneWeights(pulse, contrast)` mezcla el peso de siempre con uno relativo (banda ÷ su promedio, normalizado y elevado a 1+4·contraste). `ToneFx` usa la "Fuerza de los tonos" como contraste: en matiz el giro llega hasta ~2×, en mezcla el color de tonos pesa más, y en zonas por frecuencia se enciende la banda que destaca. Con "Pulso suave en golpes" los tonos reaccionan más rápido (τ 0.5–0.18 s). El modo "tones" sin Adaptativa no cambia (contraste 0).
   - Deslizadores (solo en "matiz" y "mezcla"): **Qué tanto sigue a la música** (`adaptiveTonesMix`, el contraste), **Qué tan vivo** (`adaptiveTonesVivid`: 0 casi gris, 0.5 normal, 1 muy vivo; saturación con luminancia limitada; en la portada difuminada con matriz de saturación) y **Cuánto gira** / **Cuánto se mezcla** (`adaptiveTonesSpan`: matiz de 15° a 120°, o mezcla de 10 % a 95 %).
+- **Acerca de:** versión real, botón "Apoyar en Ko-fi" (`KOFI_URL` = https://ko-fi.com/stormcatrider) y Jn 3,16.
 - **Sin portada:** `Artwork` muestra el gato en el vinilo (`stellar_vinyl_cat`); mientras carga, un cuadro liso (sin parpadeo). El fondo sigue usando los colores del tema.
   - Notificación / pantalla de bloqueo: `StellarBitmapLoader` (en `MediaLibrarySession`). Si el archivo no trae portada, busca como la app (`ArtworkLoader`, por el id en `extras` de los metadatos, `stellar.songId`) y si no hay, el gato.
 - **Intensidad del color** (`colorVividness`): **Sobrio** (como antes), **Vivo** (por defecto) y **Neón**.
