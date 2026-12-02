@@ -40,7 +40,7 @@ data class Settings(
     val coverStyle: String = "square",
     /** Fondo animado con la música. */
     val animatedBg: Boolean = false,
-    /** "tones" (graves/medios/agudos), "cover", "theme" o "adaptive" (Adaptativa: zonas de la portada, tipo Govee) */
+    /** "tones" (graves/medios/agudos), "cover", "theme" o "adaptive" (Adaptativa: zonas de la portada) */
     val animatedColorMode: String = "tones",
     val glowFill: Boolean = true,
     val glowEdges: Boolean = true,
@@ -60,6 +60,8 @@ data class Settings(
     val themedIcon: Boolean = true,
     /** Cómo se elige el color de la portada: "vivid" (más vivo), "dominant" (más presente), "soft" (más suave). */
     val coverColorMode: String = "vivid",
+    /** Detecta portadas negras, grises y metálicas y les da su propio fondo (negro real, gris real o metal). */
+    val detectNeutralCovers: Boolean = true,
     /** Intensidad del color del fondo y la luz: "sober" (sobrio), "vivid" (vivo), "neon" (neón). */
     val colorVividness: String = "vivid",
     /** Adaptativa: "soft" (difuminado suave) o "led" (LEDs neón con segmentos visibles). */
@@ -160,6 +162,7 @@ object SettingsStore {
             showOnLockScreen = prefs.getBoolean("showOnLockScreen", d.showOnLockScreen),
             themedIcon = prefs.getBoolean("themedIcon", d.themedIcon),
             coverColorMode = prefs.getString("coverColorMode", d.coverColorMode) ?: d.coverColorMode,
+            detectNeutralCovers = prefs.getBoolean("detectNeutralCovers", d.detectNeutralCovers),
             colorVividness = prefs.getString("colorVividness", d.colorVividness) ?: d.colorVividness,
             adaptiveLook = prefs.getString("adaptiveLook", d.adaptiveLook) ?: d.adaptiveLook,
             adaptiveZones = prefs.getInt("adaptiveZones", d.adaptiveZones).coerceIn(3, 16),
@@ -208,6 +211,7 @@ object SettingsStore {
             .putBoolean("showOnLockScreen", s.showOnLockScreen)
             .putBoolean("themedIcon", s.themedIcon)
             .putString("coverColorMode", s.coverColorMode)
+            .putBoolean("detectNeutralCovers", s.detectNeutralCovers)
             .putString("colorVividness", s.colorVividness)
             .putString("adaptiveLook", s.adaptiveLook)
             .putInt("adaptiveZones", s.adaptiveZones)

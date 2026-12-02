@@ -1,12 +1,15 @@
 name: Compilar APK
 
+# Solo compila y guarda el APK de prueba como artefacto. Las versiones (Releases) las publica
+# el autor a mano desde su PC, firmadas con su llave.
+
 on:
   push:
     branches: ['**']
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
@@ -45,16 +48,3 @@ jobs:
         with:
           name: StellarMusicPlayer-apk
           path: StellarMusicPlayer.apk
-
-      - name: Publicar en Releases (solo main)
-        if: github.ref == 'refs/heads/main'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          TAG="v${VERSION}"
-          # Limpieza única: v1.0.30 salió con la numeración vieja (es la misma versión que v1.1.5)
-          gh release delete v1.0.30 --cleanup-tag -y || true
-          gh release create "$TAG" StellarMusicPlayer.apk \
-            --title "Stellar Music Player $TAG" \
-            --notes "APK compilado automáticamente desde ${GITHUB_SHA::7}. Descarga StellarMusicPlayer.apk e instálalo en tu teléfono." \
-            --latest

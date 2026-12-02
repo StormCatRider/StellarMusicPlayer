@@ -79,6 +79,12 @@ fun AppearanceSettings() {
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
+    SwitchRow(
+        "Detectar portadas oscuras y metálicas",
+        "Las portadas negras usan su negro real y las plateadas o doradas un fondo de metal; " +
+            "el color de su título o logo va a la luz",
+        s.detectNeutralCovers,
+    ) { v -> SettingsStore.update { it.copy(detectNeutralCovers = v) } }
     Text("Intensidad del color", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 6.dp)) {
         SelectableChip("Sobrio", s.colorVividness == "sober") { SettingsStore.update { it.copy(colorVividness = "sober") } }
@@ -220,14 +226,13 @@ fun AppearanceSettings() {
     }
 }
 
-/** Opciones de la iluminación Adaptativa (tipo Govee). */
+/** Opciones de la iluminación Adaptativa. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AdaptiveSettings() {
     val s by SettingsStore.state.collectAsState()
     Text(
-        "Como la tira LED detrás de una TV: cada lado de la luz toma el color de ese lado de la portada. " +
-            "En pausa se apaga.",
+        "Cada lado de la luz toma el color de ese lado de la portada. En pausa se apaga.",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )

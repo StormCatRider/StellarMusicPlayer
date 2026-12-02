@@ -53,8 +53,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * Iluminación Adaptativa (tipo Govee): como la tira LED detrás de una TV, cada lado de la luz
- * toma el color del borde de la portada que le corresponde.
+ * Iluminación Adaptativa: cada lado de la luz toma el color del borde de la portada que le corresponde.
  *
  * Las zonas van en el orden de [AdaptiveColors]: del reloj desde la esquina superior izquierda.
  * Una posición del borde se expresa como u ∈ [0, 1): 0–0.25 arriba, 0.25–0.5 derecha,
@@ -253,7 +252,7 @@ internal fun DrawScope.drawAdaptiveEdges(
 }
 
 /**
- * Fondo Adaptativo (formas combinables, como el fondo animado de antes pero "tipo Govee"):
+ * Fondo Adaptativo (formas combinables, como el fondo animado de antes pero por zonas de la portada):
  * - "blur": la portada difuminada en grande (arriba de la portada → arriba de la pantalla…).
  * - "blobs": manchas con los colores principales en su lugar de la portada; flotan lento y
  *   crecen un poco con los graves.
@@ -445,7 +444,7 @@ fun rememberCharging(): Boolean {
 /**
  * Adaptativa + Tonos (solo en el fondo). Tres formas de juntarlas:
  * - "freq": los colores siguen siendo de la portada; arriba brilla con agudos, en medio con medios
- *   y abajo con graves (como el modo música de una tira Govee).
+ *   y abajo con graves (como una luz que sigue la música).
  * - "mix": cada color de la portada se mezcla con el color de los tonos (graves cálido, agudos frío).
  * - "hue": los tonos giran el matiz de los colores de la portada (más cálidos con graves, más fríos con agudos).
  * [mix] = fuerza (0..1).

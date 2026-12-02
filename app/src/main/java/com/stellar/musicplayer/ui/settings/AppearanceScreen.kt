@@ -64,7 +64,8 @@ import com.stellar.musicplayer.ui.components.adaptiveHalo
 import com.stellar.musicplayer.ui.components.adaptiveOn
 import com.stellar.musicplayer.ui.components.musicBackground
 import com.stellar.musicplayer.ui.components.rememberAdaptiveLightFor
-import com.stellar.musicplayer.ui.components.rememberCoverTint
+import com.stellar.musicplayer.ui.components.rememberCoverInfo
+import com.stellar.musicplayer.ui.components.rememberCoverInfoFor
 import com.stellar.musicplayer.ui.components.rememberGlowTint
 import com.stellar.musicplayer.ui.components.rememberPreviewPulse
 import com.stellar.musicplayer.ui.components.rememberScreenCorners
@@ -138,11 +139,10 @@ private fun AppearancePreview(song: Song?) {
     val example = remember { BitmapFactory.decodeResource(context.resources, R.drawable.stellar_vinyl_cat) }
     val useExample = song == null
     val exampleLight = rememberAdaptiveLightFor(if (useExample) example else null)
-    val exampleTint by produceState<Color?>(null, isDark, settings.coverColorMode) {
-        value = withContext(Dispatchers.Default) { CoverColor.pick(example, isDark, settings.coverColorMode)?.let { Color(it) } }
-    }
-    val songTint = rememberCoverTint(song)
-    val tint = if (useExample) exampleTint else songTint
+    val exampleInfo = rememberCoverInfoFor(example)
+    val songInfo = rememberCoverInfo(song)
+    val coverInfo = if (useExample) exampleInfo else songInfo
+    val tint = coverInfo?.tint
     val demo = rememberPreviewPulse(LocalAudioPulse.current)
     val light = if (useExample) exampleLight else LocalAdaptiveLight.current
 
@@ -155,7 +155,7 @@ private fun AppearancePreview(song: Song?) {
                 .size(w, h)
                 .clip(shape)
                 .border(1.dp, MaterialTheme.colorScheme.outline, shape)
-                .musicBackground(tint, scale = scale, cornersPx = cornersPx)
+                .musicBackground(tint, scale = scale, cornersPx = cornersPx, info = coverInfo)
         ) {
             Column(
                 Modifier

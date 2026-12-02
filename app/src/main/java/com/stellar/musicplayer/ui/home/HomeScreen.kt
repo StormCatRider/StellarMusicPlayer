@@ -68,7 +68,7 @@ import com.stellar.musicplayer.ui.components.Artwork
 import com.stellar.musicplayer.ui.components.MiniPlayer
 import com.stellar.musicplayer.ui.components.horizontalSwipe
 import com.stellar.musicplayer.ui.components.musicBackground
-import com.stellar.musicplayer.ui.components.rememberCoverTint
+import com.stellar.musicplayer.ui.components.rememberCoverInfo
 import com.stellar.musicplayer.ui.components.rememberEdgeSwipe
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -96,7 +96,8 @@ fun HomeScreen(
     val player by vm.state.collectAsState()
     val statsVersion by StatsDb.version.collectAsState()
     val taste by TasteStore.prefsFlow.collectAsState()
-    val tint = rememberCoverTint(player.song)
+    val coverInfo = rememberCoverInfo(player.song)
+    val tint = coverInfo?.tint
 
     val mixes by produceState(emptyList<Mix>(), lib, taste, LocalDate.now()) { value = DailyMixEngine.mixes() }
     val recent by produceState(emptyList<Song>(), lib, statsVersion) {
@@ -118,7 +119,7 @@ fun HomeScreen(
     Column(
         Modifier
             .fillMaxSize()
-            .musicBackground(tint)
+            .musicBackground(tint, info = coverInfo)
             .horizontalSwipe(onSwipeLeft = { onNavigate(Pane.QUEUE) }, onSwipeRight = { onNavigate(Pane.FAVORITES) })
             .systemBarsPadding()
     ) {
