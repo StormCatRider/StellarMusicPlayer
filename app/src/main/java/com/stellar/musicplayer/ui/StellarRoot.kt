@@ -145,6 +145,8 @@ fun StellarRoot(vm: PlayerViewModel, carRequested: Boolean, onCarRequestHandled:
     val adaptiveLight = rememberAdaptiveLight(playerState.song)
     val openPlayer = { returnToPlayer = false; showPlayer = true }
 
+    DonationPrompt()
+
     CompositionLocalProvider(LocalAudioPulse provides pulse, LocalAdaptiveLight provides adaptiveLight) {
         Box(
             Modifier
