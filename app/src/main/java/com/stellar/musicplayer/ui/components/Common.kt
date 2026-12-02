@@ -46,6 +46,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.painterResource
+import com.stellar.musicplayer.R
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -78,15 +80,26 @@ import kotlin.math.abs
 
 // ---------------- Portadas ----------------
 
+/** Carga de una portada: [key] = canción, [done] = ya se buscó (para saber si de verdad no tiene). */
+private class ArtLoad(val key: Long?, val bmp: Bitmap?, val done: Boolean)
+
 @Composable
-fun rememberArtworkBitmap(song: Song?, sizePx: Int = 512): Bitmap? {
+private fun rememberArtworkLoad(song: Song?, sizePx: Int): ArtLoad {
     val context = LocalContext.current
-    val bmp by produceState(song?.let { ArtworkLoader.cached(it, sizePx) }, song?.id, sizePx) {
-        value = song?.let { ArtworkLoader.load(context, it, sizePx) }
+    val cached = song?.let { ArtworkLoader.cached(it, sizePx) }
+    val load by produceState(ArtLoad(song?.id, cached, song == null || cached != null), song?.id, sizePx) {
+        value = ArtLoad(song?.id, song?.let { ArtworkLoader.load(context, it, sizePx) }, true)
     }
-    return bmp
+    return load
 }
 
+@Composable
+fun rememberArtworkBitmap(song: Song?, sizePx: Int = 512): Bitmap? = rememberArtworkLoad(song, sizePx).bmp
+
+/**
+ * Portada de una canción. Si la canción no tiene arte, se muestra el gato en el vinilo
+ * (el logo de Stellar). Mientras carga, un cuadro liso para que el gato no parpadee.
+ */
 @Composable
 fun Artwork(
     song: Song?,
@@ -94,37 +107,26 @@ fun Artwork(
     sizePx: Int = 256,
     corner: Dp = 8.dp,
 ) {
-    val bmp = rememberArtworkBitmap(song, sizePx)
+    val load = rememberArtworkLoad(song, sizePx)
+    val bmp = load.bmp
     val shape = RoundedCornerShape(corner)
-    if (bmp != null) {
-        val image = remember(bmp) { bmp.asImageBitmap() }
-        Image(
-            bitmap = image,
+    when {
+        bmp != null -> {
+            val image = remember(bmp) { bmp.asImageBitmap() }
+            Image(
+                bitmap = image,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = modifier.clip(shape),
+            )
+        }
+        load.done && load.key == song?.id -> Image(
+            painter = painterResource(R.drawable.stellar_vinyl_cat),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = modifier.clip(shape),
         )
-    } else {
-        Box(
-            modifier = modifier
-                .clip(shape)
-                .background(
-                    Brush.linearGradient(
-                        listOf(
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.55f),
-                            MaterialTheme.colorScheme.surfaceVariant,
-                        )
-                    )
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                Icons.Rounded.MusicNote,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                modifier = Modifier.fillMaxSize(0.4f),
-            )
-        }
+        else -> Box(modifier.clip(shape).background(MaterialTheme.colorScheme.surfaceVariant))
     }
 }
 

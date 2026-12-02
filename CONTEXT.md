@@ -29,7 +29,7 @@
 - **Sin base de datos de terceros:** los ajustes van en SharedPreferences, las playlists son `.m3u` reales y las estadísticas usan SQLite nativo (`StatsDb`).
 - **GitHub Actions** (`.github/workflows/build-apk.yml`):
   - Corre `assembleDebug` con JDK 17 en **cada push a cualquier rama**.
-  - En `main` también publica `StellarMusicPlayer.apk` en **Releases**. El tag sigue la versión más alta publicada y sube el último número (v1.1.4 → v1.1.5); el APK lleva ese `versionName`.
+  - **Ya no publica Releases automáticamente.** Solo guarda el APK de prueba (debug) como artefacto. Las versiones las publica el autor a mano desde su PC, firmadas con su llave. El `versionName` sigue la versión más alta publicada y sube el último número (v1.1.4 → v1.1.5).
   - **Así se verifica que compila** (en el entorno de Claude no hay Android SDK).
 - **Problemas del usuario en Android Studio (ya resueltos):**
   1. Android Studio 2026 trae **Java 25** → error "Unsupported class file major version 69". **Solución:** *Settings → Build Tools → Gradle → Gradle JDK* = 17 o 21.
@@ -156,6 +156,17 @@
   - Más presente (Dominant).
   - Más suave (Muted).
   - El brillo se limita: ≤40 % en temas oscuros y ≥72 % en claros.
+- **Portadas oscuras y metálicas** (`CoverColor.classify`, ajuste `detectNeutralCovers`, encendido por defecto):
+  - Antes salían de otro color: Palette ignora negro/blanco (≤5 % / ≥95 %), "Más vivo" elegía el detallito de color y el límite de brillo volvía el plateado gris oscuro.
+  - Clasifica en 64×64: **COLOR** (camino de siempre, sin cambios), **DARK**, **NEUTRAL**, **METAL_SILVER**, **METAL_GOLD**.
+  - Neutra = ≥75 % del área con croma < 10 % (el oro cuenta aparte: 28°–60°, croma moderado). Oscura = luminosidad media < 18 % y 70 % del área oscura. Metal = rango de luz 5–95 % ≥ 0.40, ≥4 % de brillos y transiciones suaves (rugosidad/desviación < 0.30, así una foto en blanco y negro no cuenta).
+  - Fondo (`NeutralFill` + `drawNeutralFill` en `Glow.kt`): negra → su negro real en toda la pantalla (tema claro: gris legible); gris → degradado de su gris real; metal → metal cepillado (sombra/medio/brillo, luminancia ≤ ~0.22 en oscuro para que el texto se lea) con reflejo que se desliza y se aviva con los graves si el fondo animado está activo.
+  - La luz (halo, bordes, vinilo, mini reproductor) usa el acento (título/logo, ≥1 % del área) o plata/oro/gris claro (`CoverColor.lightFor`). En Adaptativa con bordes "por zonas", las portadas neutras usan bordes de un color (el acento).
+  - `rememberCoverInfo(song)` devuelve color + tipo; `musicBackground(tint, info = …)`. El widget usa el color real de estas portadas.
+- **Adaptativa + tonos más notorios:** `AudioPulse` guarda un promedio lento (~5 s) por banda (`lowAvg/midAvg/highAvg`). `toneWeights(pulse, contrast)` mezcla el peso de siempre con uno relativo (banda ÷ su promedio, normalizado y elevado a 1+4·contraste). `ToneFx` usa la "Fuerza de los tonos" como contraste: en matiz el giro llega hasta ~2×, en mezcla el color de tonos pesa más, y en zonas por frecuencia se enciende la banda que destaca. Con "Pulso suave en golpes" los tonos reaccionan más rápido (τ 0.5–0.18 s). El modo "tones" sin Adaptativa no cambia (contraste 0).
+  - Deslizadores (solo en "matiz" y "mezcla"): **Qué tanto sigue a la música** (`adaptiveTonesMix`, el contraste), **Qué tan vivo** (`adaptiveTonesVivid`: 0 casi gris, 0.5 normal, 1 muy vivo; saturación con luminancia limitada; en la portada difuminada con matriz de saturación) y **Cuánto gira** / **Cuánto se mezcla** (`adaptiveTonesSpan`: matiz de 15° a 120°, o mezcla de 10 % a 95 %).
+- **Sin portada:** `Artwork` muestra el gato en el vinilo (`stellar_vinyl_cat`); mientras carga, un cuadro liso (sin parpadeo). El fondo sigue usando los colores del tema.
+  - Notificación / pantalla de bloqueo: `StellarBitmapLoader` (en `MediaLibrarySession`). Si el archivo no trae portada, busca como la app (`ArtworkLoader`, por el id en `extras` de los metadatos, `stellar.songId`) y si no hay, el gato.
 - **Intensidad del color** (`colorVividness`): **Sobrio** (como antes), **Vivo** (por defecto) y **Neón**.
   - Hay dos colores: uno para el fondo con texto (`CoverColor.background`, luminancia limitada para que se lea) y otro solo para la luz (`CoverColor.glow`, más saturado y brillante).
   - Los grises de la portada no se avivan (no inventan color).
@@ -173,7 +184,7 @@
   - **Bordes redondeados reales:** la luz se dibuja como anillos que siguen las esquinas de la pantalla (`WindowInsets.getRoundedCorner`, Android 12+; antes 22 dp) en vez de 4 rectángulos. El mini reproductor usa su esquina de 14 dp.
   - Estilos extra: **Fijo** y **Carrera** (solo Adaptativa).
   - **Solo mientras carga** (ahorro de batería), opcional.
-- **Iluminación Adaptativa ✨** (tipo Govee; un modo de color más, junto a tonos/portada/tema):
+- **Iluminación Adaptativa ✨** (un modo de color más, junto a tonos/portada/tema):
   - N zonas por lado (3–16, por defecto 8), orden del reloj desde arriba-izq (`AdaptiveColors`).
   - **Muestreo v2** (la v1 solo leía la orilla y no representaba la portada):
     - **Por zonas** (`wedge`): cada zona mira una cuña desde el centro hacia su lado y toma el matiz con más presencia (12 matices + neutro), pesando colores vivos y luminosidad media; ignora marcos de 2 px.
@@ -315,5 +326,6 @@ app/src/main/java/com/stellar/musicplayer/
 | 1.7 | #12 | Búsqueda en Inicio; controles de sincronizar letras arriba |
 | 1.1.5 (antes "1.8") | #13 | Intensidad del color: Sobrio / Vivo / Neón para fondo y luz animada |
 | (pendiente) | — | Iluminación Adaptativa, bordes redondeados, gatos ×5, cola real con arrastre y deshacer, ¿por qué esta canción?, EQ sin golpe |
-| (pendiente) | — | Pantalla Aspecto con vista previa; fondo tipo Govee (difuminada/manchas/bordes); muestreo por cuñas o paleta; sin barrido |
+| (pendiente) | — | Pantalla Aspecto con vista previa; fondo Adaptativo (difuminada/manchas/bordes); muestreo por cuñas o paleta; sin barrido |
 | (pendiente) | — | Adaptativa + Tonos combinables en el fondo; color de bordes elegible en Adaptativa |
+| (pendiente) | — | Portadas oscuras y metálicas (negro real, gris real, metal cepillado automático); gato en el vinilo como portada por defecto; sin Releases automáticos; textos sin alusiones a otros productos; tonos más notorios en Adaptativa |

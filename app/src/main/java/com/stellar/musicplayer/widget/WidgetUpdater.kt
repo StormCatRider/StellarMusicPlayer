@@ -15,6 +15,7 @@ import com.stellar.musicplayer.MainActivity
 import com.stellar.musicplayer.R
 import com.stellar.musicplayer.data.ArtworkLoader
 import com.stellar.musicplayer.data.CoverColor
+import com.stellar.musicplayer.data.CoverKind
 import com.stellar.musicplayer.data.SettingsStore
 import com.stellar.musicplayer.data.Song
 
@@ -53,7 +54,14 @@ object WidgetUpdater {
     suspend fun update(context: Context, song: Song?, isPlaying: Boolean, positionMs: Long, durationMs: Long) {
         if (!hasAny(context)) return
         val art = song?.let { ArtworkLoader.load(context, it, 320) }
-        val tint = art?.let { CoverColor.pick(it, isDark = true, mode = SettingsStore.state.value.coverColorMode) }
+        val settings = SettingsStore.state.value
+        val tint = art?.let { bmp ->
+            // Portadas negras, grises o metálicas: su color real (o plata/oro), no un detalle suelto
+            val neutral = if (settings.detectNeutralCovers) CoverColor.classify(bmp) else null
+            if (neutral != null && neutral.kind != CoverKind.COLOR) {
+                (neutral.base ?: CoverColor.lightFor(neutral))?.let { CoverColor.readable(it, isDark = true) }
+            } else CoverColor.pick(bmp, isDark = true, mode = settings.coverColorMode)
+        }
         last = Last(song?.title, song?.artist, isPlaying, art, tint, positionMs, durationMs)
         pushAll(context)
     }

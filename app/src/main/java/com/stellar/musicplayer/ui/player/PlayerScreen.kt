@@ -108,7 +108,7 @@ import com.stellar.musicplayer.ui.components.HiResBadge
 import com.stellar.musicplayer.ui.components.adaptiveHalo
 import com.stellar.musicplayer.ui.components.adaptiveOn
 import com.stellar.musicplayer.ui.components.musicBackground
-import com.stellar.musicplayer.ui.components.rememberCoverTint
+import com.stellar.musicplayer.ui.components.rememberCoverInfo
 import com.stellar.musicplayer.ui.components.rememberGlowTint
 import com.stellar.musicplayer.ui.lyrics.LyricsEditorDialog
 import com.stellar.musicplayer.ui.tags.TagEditorDialog
@@ -133,7 +133,8 @@ fun PlayerScreen(
     val context = LocalContext.current
     val scheme = MaterialTheme.colorScheme
     val song = state.song
-    val tint = rememberCoverTint(song)
+    val coverInfo = rememberCoverInfo(song)
+    val tint = coverInfo?.tint
     // Halo de color detrás de la portada cuadrada (en "Sobrio" queda la sombra negra de siempre)
     val glowTint = rememberGlowTint(tint)
     val artHalo = if (settings.colorVividness != "sober" && glowTint != null) glowTint else Color.Black
@@ -150,7 +151,7 @@ fun PlayerScreen(
     Box(
         Modifier
             .fillMaxSize()
-            .musicBackground(tint)
+            .musicBackground(tint, info = coverInfo)
             .pointerInput(Unit) {
                 var total = Offset.Zero
                 detectDragGestures(
@@ -250,7 +251,7 @@ fun PlayerScreen(
                                         .fillMaxWidth()
                                         .aspectRatio(1f)
                                         .then(
-                                            // Adaptativa: halo por zonas (tipo Govee); si no, la sombra de color de siempre
+                                            // Adaptativa: halo por zonas (por zonas de la portada); si no, la sombra de color de siempre
                                             if (settings.adaptiveOn() && settings.glowHalo) Modifier.adaptiveHalo(12.dp)
                                             else Modifier.shadow(
                                                 if (settings.colorVividness == "neon") 32.dp else 24.dp,

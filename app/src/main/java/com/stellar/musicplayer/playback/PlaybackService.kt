@@ -122,6 +122,7 @@ class PlaybackService : MediaLibraryService() {
 
         session = MediaLibrarySession.Builder(this, player, LibraryCallback())
             .setSessionActivity(openApp)
+            .setBitmapLoader(StellarBitmapLoader(this))
             .build()
 
         setMediaNotificationProvider(

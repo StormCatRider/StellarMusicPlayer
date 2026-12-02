@@ -47,7 +47,7 @@ import com.stellar.musicplayer.ui.PlayerViewModel
 import com.stellar.musicplayer.ui.components.Artwork
 import com.stellar.musicplayer.ui.components.horizontalSwipe
 import com.stellar.musicplayer.ui.components.musicBackground
-import com.stellar.musicplayer.ui.components.rememberCoverTint
+import com.stellar.musicplayer.ui.components.rememberCoverInfo
 
 /**
  * Modo coche: botones gigantes, la pantalla no se apaga.
@@ -57,7 +57,8 @@ import com.stellar.musicplayer.ui.components.rememberCoverTint
 fun CarModeScreen(vm: PlayerViewModel, onExit: () -> Unit) {
     val state by vm.state.collectAsState()
     val song = state.song
-    val tint = rememberCoverTint(song)
+    val coverInfo = rememberCoverInfo(song)
+    val tint = coverInfo?.tint
     val scheme = MaterialTheme.colorScheme
     val view = LocalView.current
 
@@ -69,7 +70,7 @@ fun CarModeScreen(vm: PlayerViewModel, onExit: () -> Unit) {
     Box(
         Modifier
             .fillMaxSize()
-            .musicBackground(tint)
+            .musicBackground(tint, info = coverInfo)
             .horizontalSwipe(onSwipeLeft = vm::next, onSwipeRight = vm::previous)
             .systemBarsPadding()
             .padding(20.dp)

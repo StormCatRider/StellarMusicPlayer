@@ -39,6 +39,8 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.graphics.ColorUtils
 import com.stellar.musicplayer.data.CoverColor
+import com.stellar.musicplayer.data.CoverKind
+import android.graphics.Bitmap
 import com.stellar.musicplayer.data.Settings
 import com.stellar.musicplayer.data.SettingsStore
 import com.stellar.musicplayer.data.Song
@@ -57,6 +59,13 @@ class AudioPulse {
     var low by mutableFloatStateOf(0f)
     var mid by mutableFloatStateOf(0f)
     var high by mutableFloatStateOf(0f)
+    /**
+     * Promedio lento (~5 s) de cada banda. Sirve para ver qué banda está "por encima de lo normal"
+     * en esta canción: así los tonos se notan aunque la mezcla de graves/medios/agudos casi no cambie.
+     */
+    var lowAvg by mutableFloatStateOf(0f)
+    var midAvg by mutableFloatStateOf(0f)
+    var highAvg by mutableFloatStateOf(0f)
     var intensity by mutableFloatStateOf(0f)
     /** 1 = sonando, 0 = en pausa (con fundido). La Adaptativa se apaga en pausa. */
     var play by mutableFloatStateOf(1f)
@@ -138,11 +147,20 @@ fun rememberAudioPulse(enabled: Boolean, isPlaying: Boolean = true): AudioPulse 
             }
             beatEnv = ema(beatEnv, 0f, lerp(1.4f, 0.45f))
 
-            // Tonos (color): más lentos en "ola de color"
-            val tauColor = if ("wave" in styles) lerp(3.0f, 1.0f) else lerp(1.2f, 0.35f)
+            // Tonos (color): más lentos en "ola de color"; con "pulso en golpes" cambian al ritmo
+            val tauColor = when {
+                "wave" in styles -> lerp(3.0f, 1.0f)
+                "beat" in styles -> lerp(0.5f, 0.18f)
+                else -> lerp(1.2f, 0.35f)
+            }
             pulse.low = ema(pulse.low, f?.low ?: 0f, tauColor)
             pulse.mid = ema(pulse.mid, f?.mid ?: 0f, tauColor)
             pulse.high = ema(pulse.high, f?.high ?: 0f, tauColor)
+            if (playing) {
+                pulse.lowAvg = ema(pulse.lowAvg, pulse.low, 5f)
+                pulse.midAvg = ema(pulse.midAvg, pulse.mid, 5f)
+                pulse.highAvg = ema(pulse.highAvg, pulse.high, 5f)
+            }
 
             // Mezcla de estilos
             var target = 0.15f
@@ -196,19 +214,46 @@ fun rememberPreviewPulse(real: AudioPulse): AudioPulse {
     return demo
 }
 
-/** Color de la portada según el criterio elegido en Ajustes (más vivo / más presente / más suave). */
-@Composable
-fun rememberCoverTint(song: Song?): Color? {
-    val isDark = LocalStellarPalette.current.isDark
-    val mode = SettingsStore.state.collectAsState().value.coverColorMode
-    val art = rememberArtworkBitmap(song, 512)
-    val tint by produceState<Color?>(null, art, isDark, mode) {
-        value = art?.let { bmp ->
-            withContext(Dispatchers.Default) { CoverColor.pick(bmp, isDark, mode)?.let { Color(it) } }
-        }
-    }
-    return tint
+/**
+ * Color de la portada y su tipo.
+ * - [tint]: color para la luz y el fondo. En portadas negras, grises o metálicas es el acento
+ *   (título, logo) o plata/oro: va al halo, los bordes y el vinilo.
+ * - [kind]: con color, negra, neutra o metálica (ver [CoverColor.classify]).
+ * - [base]: el negro o gris real de la portada (solo si no es de color).
+ */
+class CoverInfo(val tint: Color?, val kind: CoverKind = CoverKind.COLOR, val base: Color? = null) {
+    val neutral: Boolean get() = kind != CoverKind.COLOR
 }
+
+/** Analiza una portada: color según el criterio elegido y, si está activo, si es negra, gris o metálica. */
+fun coverInfoOf(bmp: Bitmap, isDark: Boolean, mode: String, detect: Boolean): CoverInfo {
+    val pick = CoverColor.pick(bmp, isDark, mode)?.let { Color(it) }
+    if (!detect) return CoverInfo(pick)
+    val a = CoverColor.classify(bmp)
+    if (a.kind == CoverKind.COLOR) return CoverInfo(pick)
+    return CoverInfo(CoverColor.lightFor(a)?.let { Color(it) } ?: pick, a.kind, a.base?.let { Color(it) })
+}
+
+/** Color y tipo de la portada de [song] (más vivo / más presente / más suave, y detección de neutras). */
+@Composable
+fun rememberCoverInfo(song: Song?): CoverInfo? = rememberCoverInfoFor(rememberArtworkBitmap(song, 512))
+
+/** Igual que [rememberCoverInfo], para una imagen suelta (portada de ejemplo de la vista previa). */
+@Composable
+fun rememberCoverInfoFor(art: Bitmap?): CoverInfo? {
+    val isDark = LocalStellarPalette.current.isDark
+    val settings = SettingsStore.state.collectAsState().value
+    val mode = settings.coverColorMode
+    val detect = settings.detectNeutralCovers
+    val info by produceState<CoverInfo?>(null, art, isDark, mode, detect) {
+        value = art?.let { bmp -> withContext(Dispatchers.Default) { coverInfoOf(bmp, isDark, mode, detect) } }
+    }
+    return info
+}
+
+/** Color de la portada (para quien solo necesita el color: mini reproductor, etc.). */
+@Composable
+fun rememberCoverTint(song: Song?): Color? = rememberCoverInfo(song)?.tint
 
 private val Warm = Color(0xFFFF4D2E)
 private val Cool = Color(0xFF2EC8FF)
@@ -224,14 +269,42 @@ private fun rotateToward(hue: Float, target: Float, maxDeg: Float): Float {
 }
 
 /** Color del brillo según el modo elegido. [level] = intensidad del color ("sober", "vivid", "neon"). */
-fun glowColor(mode: String, pulse: AudioPulse, cover: Color, theme: Color, level: String = "sober"): Color = when (mode) {
+/**
+ * Peso de cada banda (graves, medios, agudos) para los tonos.
+ * [contrast] = 0: como siempre (volumen de cada banda). Más alto: cuenta qué tan por encima de su
+ * promedio va cada banda y exagera la diferencia, así la banda que "manda" se nota mucho más.
+ */
+fun toneWeights(pulse: AudioPulse, contrast: Float = 0f): FloatArray {
+    if (contrast <= 0f) return floatArrayOf(pulse.low + 0.05f, pulse.mid + 0.05f, pulse.high + 0.05f)
+    val rel = floatArrayOf(
+        pulse.low / (pulse.lowAvg + 0.03f),
+        pulse.mid / (pulse.midAvg + 0.03f),
+        pulse.high / (pulse.highAvg + 0.03f),
+    )
+    val k = contrast.coerceIn(0f, 1f)
+    val exp = 1f + 4f * k
+    val mx = maxOf(rel[0], rel[1], rel[2], 0.001f)
+    return FloatArray(3) { i ->
+        // Mezcla entre el peso de siempre y el relativo exagerado
+        val plain = arrayOf(pulse.low, pulse.mid, pulse.high)[i] + 0.05f
+        val boosted = (rel[i] / mx).coerceIn(0f, 1f).pow(exp) + 0.02f
+        plain * (1f - k) + boosted * k
+    }
+}
+
+fun glowColor(
+    mode: String, pulse: AudioPulse, cover: Color, theme: Color, level: String = "sober", contrast: Float = 0f,
+    /** Giro máximo del matiz en grados (vivo/neón). null = el de siempre según la intensidad. */
+    spanDeg: Float? = null,
+): Color = when (mode) {
     "cover", "adaptive" -> cover
     "theme" -> theme
     else -> if (level == "sober") {
         // Sobrio (como antes): graves = cálido, medios = portada, agudos = frío, mezclados en RGB
-        val wl = pulse.low + 0.05f
-        val wm = pulse.mid + 0.05f
-        val wh = pulse.high + 0.05f
+        val w = toneWeights(pulse, contrast)
+        val wl = w[0]
+        val wm = w[1]
+        val wh = w[2]
         val t = wl + wm + wh
         Color(
             red = (Warm.red * wl + cover.red * wm + Cool.red * wh) / t,
@@ -243,9 +316,10 @@ fun glowColor(mode: String, pulse: AudioPulse, cover: Color, theme: Color, level
         // y se mezclan por matiz, así nunca se vuelven grises.
         val hsl = FloatArray(3)
         ColorUtils.colorToHSL(cover.toArgb(), hsl)
-        val span = if (level == "neon") 55f else 40f
+        // Con más contraste, los tonos se alejan más del color de la portada (hasta ~2×)
+        val span = spanDeg ?: ((if (level == "neon") 55f else 40f) * (1f + contrast.coerceIn(0f, 1f)))
         val hues = floatArrayOf(rotateToward(hsl[0], WarmHue, span), hsl[0], rotateToward(hsl[0], CoolHue, span))
-        val ws = floatArrayOf(pulse.low + 0.05f, pulse.mid + 0.05f, pulse.high + 0.05f)
+        val ws = toneWeights(pulse, contrast)
         var x = 0f; var y = 0f
         for (i in 0..2) {
             val r = Math.toRadians(hues[i].toDouble())
@@ -357,6 +431,8 @@ fun Modifier.musicBackground(
     /** Vista previa: escala de los grosores de luz y esquinas propias (px). */
     scale: Float = 1f,
     cornersPx: FloatArray? = null,
+    /** Tipo de portada: las negras, grises y metálicas llevan su propio fondo. */
+    info: CoverInfo? = null,
 ): Modifier {
     val settings by SettingsStore.state.collectAsState()
     val pulse = LocalAudioPulse.current
@@ -382,18 +458,31 @@ fun Modifier.musicBackground(
     val ledDotPx = with(density) { 3.dp.toPx() } * scale
     // En tema oscuro la luz se suma como luz real (Screen); en tema claro se pinta normal.
     val edgeBlend = if (!sober && isDark) BlendMode.Screen else BlendMode.SrcOver
+    val neutralKind = if (info != null && info.neutral) info.kind else null
+    val neutralBase = info?.base
+    val neutralFx = remember(neutralKind, neutralBase, isDark, level, bg) {
+        neutralKind?.let { NeutralFill.of(it, neutralBase, isDark, level, bg) }
+    }
 
     return this.drawWithContent {
         // Adaptativa: brillo × pausa (en pausa la luz se apaga)
         val adaptiveInten = if (adaptive) lightCurve(intensity(pulse, settings), level) * pulse.play else 0f
         if (allowFill) {
             drawRect(bg)
-            if (adaptive && settings.glowFill && light.ready) {
+            if (neutralFx != null) {
+                // Portada negra, gris o metálica: su propio fondo (el acento queda en halo y bordes)
+                val moving = (animated || adaptive) && settings.glowFill
+                val inten = if (moving) lightCurve(intensity(pulse, settings), level) * (if (adaptive) pulse.play else 1f) else 0f
+                drawNeutralFill(neutralFx, moving, inten, pulse, cover, staticStop, isDark)
+            } else if (adaptive && settings.glowFill && light.ready) {
                 drawAdaptiveFill(
                     light, settings.adaptiveFills, pulse.race, adaptiveInten, pulse.low, pulse.time,
                     settings.adaptiveSpeed, bg, isDark, level,
                     tones = if (settings.adaptiveTones) {
-                        ToneFx(settings.adaptiveTonesMode, settings.adaptiveTonesMix, pulse, level, primary)
+                        ToneFx(
+                            settings.adaptiveTonesMode, settings.adaptiveTonesMix, pulse, level, primary,
+                            vivid = settings.adaptiveTonesVivid, span = settings.adaptiveTonesSpan, isDark = isDark,
+                        )
                     } else null,
                 )
             } else if (animated && settings.glowFill) {
@@ -419,10 +508,12 @@ fun Modifier.musicBackground(
             }
         }
         drawContent()
-        if (adaptive && settings.glowEdges && settings.adaptiveEdgeColor != "zones") {
-            // Adaptativa con bordes de un solo color (portada / tema) o según tonos
+        if (adaptive && settings.glowEdges && (settings.adaptiveEdgeColor != "zones" || neutralKind != null)) {
+            // Adaptativa con bordes de un solo color (portada / tema) o según tonos.
+            // En portadas neutras las zonas serían grises: los bordes toman el acento.
+            val edgeMode = if (settings.adaptiveEdgeColor == "zones") "cover" else settings.adaptiveEdgeColor
             drawEdges(
-                glowColor(settings.adaptiveEdgeColor, pulse, cover, primary, level),
+                glowColor(edgeMode, pulse, cover, primary, level),
                 adaptiveInten,
                 edgePx,
                 cornersPx ?: corners.get(),
@@ -441,6 +532,118 @@ fun Modifier.musicBackground(
                 cornersPx ?: corners.get(),
                 edgeBlend,
             )
+        }
+    }
+}
+
+/**
+ * Colores ya calculados del fondo de una portada neutra (se calculan una vez, no en cada cuadro).
+ * - Negra: su negro real en todo el fondo (en tema claro, un gris oscuro legible).
+ * - Gris: degradado de su gris real.
+ * - Metal: bandas de sombra, medio tono y brillo (plata fría u oro cálido), con la
+ *   luminancia limitada para que el texto se siga leyendo.
+ */
+class NeutralFill(
+    val kind: CoverKind,
+    val top: Color,
+    val bottom: Color,
+    val shadow: Color = top,
+    val mid: Color = top,
+    val highlight: Color = top,
+) {
+    companion object {
+        fun of(kind: CoverKind, base: Color?, isDark: Boolean, level: String, bg: Color): NeutralFill {
+            val b = (base ?: Color(0xFF808080)).toArgb()
+            return when (kind) {
+                CoverKind.DARK -> if (isDark) NeutralFill(
+                    kind,
+                    top = Color(CoverColor.capLuminance(b, 0.012)),
+                    bottom = Color(CoverColor.capLuminance(b, 0.002)),
+                ) else NeutralFill(kind, top = Color(CoverColor.floorLuminance(CoverColor.capLuminance(b, 0.45), 0.45)), bottom = bg)
+                CoverKind.METAL_SILVER, CoverKind.METAL_GOLD -> {
+                    val gold = kind == CoverKind.METAL_GOLD
+                    val hue = if (gold) 43f else 215f
+                    val sat = if (gold) 0.50f else 0.08f
+                    // Luminancias (WCAG): en oscuro el brillo no pasa de ~0.22 (texto blanco legible)
+                    val (sh, md, hi) = if (isDark) {
+                        when (level) { "sober" -> Triple(0.010, 0.040, 0.13); "neon" -> Triple(0.012, 0.060, 0.24); else -> Triple(0.012, 0.055, 0.21) }
+                    } else Triple(0.42, 0.58, 0.88)
+                    NeutralFill(
+                        kind,
+                        top = Color(CoverColor.withLuminance(hue, sat, md)),
+                        bottom = Color(CoverColor.withLuminance(hue, sat, sh)),
+                        shadow = Color(CoverColor.withLuminance(hue, sat, sh)),
+                        mid = Color(CoverColor.withLuminance(hue, sat, md)),
+                        highlight = Color(CoverColor.withLuminance(hue, sat * 0.6f, hi)),
+                    )
+                }
+                else -> NeutralFill(
+                    kind,
+                    top = Color(if (level == "sober") CoverColor.readable(b, isDark) else CoverColor.background(b, isDark, level)),
+                    bottom = bg,
+                )
+            }
+        }
+    }
+}
+
+/** Dibuja el fondo de una portada neutra. [moving] = fondo animado activo; [inten] = brillo de la música. */
+private fun DrawScope.drawNeutralFill(
+    fx: NeutralFill, moving: Boolean, inten: Float, pulse: AudioPulse, light: Color, stop: Float, isDark: Boolean,
+) {
+    when (fx.kind) {
+        CoverKind.METAL_SILVER, CoverKind.METAL_GOLD -> {
+            // Metal cepillado: un reflejo diagonal que se desliza lento y se aviva con los graves
+            val s = if (moving) {
+                (0.475f + 0.15f * sin(pulse.time * 0.35f) + 0.03f * pulse.low).coerceIn(0.30f, 0.65f)
+            } else 0.42f
+            val hi = if (moving) androidx.compose.ui.graphics.lerp(fx.mid, fx.highlight, 0.65f + 0.35f * inten) else fx.highlight
+            drawRect(
+                Brush.linearGradient(
+                    0f to fx.shadow,
+                    (s - 0.25f) to fx.mid,
+                    (s - 0.07f) to androidx.compose.ui.graphics.lerp(fx.mid, hi, 0.45f),
+                    s to hi,
+                    (s + 0.06f) to fx.mid,
+                    (s + 0.30f) to fx.shadow,
+                    1f to fx.mid,
+                    start = Offset.Zero,
+                    end = Offset(size.width, size.height),
+                )
+            )
+            // Segundo reflejo, más tenue, para que se lea como metal y no como un degradado
+            drawRect(
+                Brush.linearGradient(
+                    0f to Color.Transparent,
+                    0.78f to Color.Transparent,
+                    0.84f to fx.highlight.copy(alpha = 0.35f),
+                    0.90f to Color.Transparent,
+                    1f to Color.Transparent,
+                    start = Offset(size.width, 0f),
+                    end = Offset(0f, size.height),
+                )
+            )
+        }
+        CoverKind.DARK -> {
+            if (isDark) {
+                drawRect(Brush.verticalGradient(0f to fx.top, 1f to fx.bottom))
+                if (moving) {
+                    // Luz tenue del acento que sube desde abajo con la música
+                    drawRect(
+                        Brush.radialGradient(
+                            listOf(light.copy(alpha = (0.22f * inten).coerceAtMost(1f)), Color.Transparent),
+                            center = Offset(size.width / 2, size.height),
+                            radius = size.width * 1.1f,
+                        )
+                    )
+                }
+            } else {
+                drawRect(Brush.verticalGradient(0f to fx.top, stop to fx.bottom))
+            }
+        }
+        else -> {
+            val a = if (moving) (0.55f + 0.45f * inten).coerceAtMost(1f) else 1f
+            drawRect(Brush.verticalGradient(0f to fx.top.copy(alpha = a), stop to fx.bottom))
         }
     }
 }

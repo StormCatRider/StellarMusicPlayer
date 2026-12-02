@@ -3,6 +3,32 @@ package com.stellar.musicplayer.data
 import android.graphics.Bitmap
 import androidx.core.graphics.ColorUtils
 import androidx.palette.graphics.Palette
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sqrt
+
+/** Qué tipo de portada es, para elegir cómo pintar el fondo. */
+enum class CoverKind {
+    /** Portada con color: se usa el camino de siempre (más vivo / más presente / más suave). */
+    COLOR,
+    /** Casi toda negra u oscura: fondo en su negro real, el acento va al halo y los bordes. */
+    DARK,
+    /** Gris, blanca o foto en blanco y negro: fondo en su gris real, el acento va al halo y los bordes. */
+    NEUTRAL,
+    /** Plateada o cromada: fondo de metal cepillado frío. */
+    METAL_SILVER,
+    /** Dorada o bronce: fondo de metal cepillado cálido. */
+    METAL_GOLD,
+}
+
+/**
+ * Resultado de analizar una portada.
+ * - [kind]: tipo de portada.
+ * - [base]: su color neutro real (promedio de los pixeles neutros); null si es [CoverKind.COLOR].
+ * - [accent]: el detalle de color más presente (título, logo), si lo hay.
+ */
+data class CoverAnalysis(val kind: CoverKind, val base: Int?, val accent: Int?)
 
 /**
  * Elige el color de una portada.
@@ -12,6 +38,129 @@ import androidx.palette.graphics.Palette
  * Al final se ajusta el brillo para que el texto siempre se lea.
  */
 object CoverColor {
+
+    private const val SIZE = 64
+
+    /** Color de la luz para portadas metálicas (halo, bordes, vinilo). */
+    const val SILVER = 0xFFC3C9D2.toInt()
+    const val GOLD = 0xFFD9B04A.toInt()
+
+    /**
+     * Clasifica la portada (negra, neutra, plateada, dorada o con color).
+     * Es barato: trabaja sobre una copia de 64×64. Llamar fuera del hilo principal.
+     *
+     * 1. ¿Es neutra? Al menos 75 % del área sin color (croma < 10 %).
+     *    El oro cuenta aparte: tonos 28°–60° con croma moderado.
+     * 2. Oscura: luminosidad promedio < 18 % y 70 % del área oscura.
+     * 3. Metálica: rango amplio de luz (sombras y brillos), con transiciones suaves
+     *    (degradados) en lugar de textura; así una foto en blanco y negro no cuenta como metal.
+     */
+    fun classify(src: Bitmap): CoverAnalysis {
+        val bmp = Bitmap.createScaledBitmap(src, SIZE, SIZE, true)
+        val px = IntArray(SIZE * SIZE)
+        bmp.getPixels(px, 0, SIZE, 0, 0, SIZE, SIZE)
+        if (bmp !== src) bmp.recycle()
+
+        val frame = 2 // los marcos delgados de muchas portadas no cuentan
+        val lum = FloatArray(SIZE * SIZE)
+        var n = 0; var neutral = 0; var gold = 0; var dark = 0; var bright = 0
+        var sumL = 0.0; var sumL2 = 0.0
+        var nr = 0L; var ng = 0L; var nb = 0L
+        var warmChroma = 0.0; var coolChroma = 0.0
+        val hueCount = IntArray(12)
+        val hr = LongArray(12); val hg = LongArray(12); val hb = LongArray(12)
+        val hist = IntArray(21)
+        val hsl = FloatArray(3)
+
+        for (y in frame until SIZE - frame) for (x in frame until SIZE - frame) {
+            val c = px[y * SIZE + x]
+            val r = (c shr 16) and 0xFF; val g = (c shr 8) and 0xFF; val b = c and 0xFF
+            val mx = max(r, max(g, b)); val mn = min(r, min(g, b))
+            val chroma = (mx - mn) / 255f
+            val l = (mx + mn) / 510f
+            lum[y * SIZE + x] = l
+            ColorUtils.colorToHSL(c, hsl)
+            val hue = hsl[0]
+            n++
+            sumL += l; sumL2 += l * l
+            hist[(l * 20).toInt().coerceIn(0, 20)]++
+            if (l < 0.20f) dark++
+            if (l > 0.75f) bright++
+            when {
+                chroma < 0.10f -> {
+                    neutral++
+                    nr += r; ng += g; nb += b
+                    // Tinte leve de los grises: frío (plata) o cálido
+                    if (chroma > 0.02f) { if (hue in 20f..70f) warmChroma += chroma else if (hue in 180f..260f) coolChroma += chroma }
+                }
+                hue in 28f..60f && chroma < 0.45f && l in 0.15f..0.85f -> gold++
+                else -> {
+                    val bin = (hue / 30f).toInt() % 12
+                    hueCount[bin]++; hr[bin] += r; hg[bin] += g; hb[bin] += b
+                }
+            }
+        }
+
+        val nf = n.toFloat()
+        val neutralFrac = neutral / nf
+        val goldFrac = gold / nf
+        val meanL = (sumL / n).toFloat()
+        val stdL = sqrt((sumL2 / n - meanL * meanL).coerceAtLeast(0.0)).toFloat()
+
+        // Acento: el matiz con más pixeles de color (al menos 1 % del área)
+        val bestBin = hueCount.indices.maxBy { hueCount[it] }
+        val accent = if (hueCount[bestBin] >= nf * 0.01f) {
+            val k = hueCount[bestBin]
+            (0xFF shl 24) or ((hr[bestBin] / k).toInt() shl 16) or ((hg[bestBin] / k).toInt() shl 8) or (hb[bestBin] / k).toInt()
+        } else null
+
+        val neutralFamily = neutralFrac >= 0.75f
+        val goldFamily = !neutralFamily && goldFrac >= 0.30f && neutralFrac + goldFrac >= 0.80f
+        if (!neutralFamily && !goldFamily) return CoverAnalysis(CoverKind.COLOR, null, accent)
+
+        val base = if (neutral > 0) {
+            (0xFF shl 24) or ((nr / neutral).toInt() shl 16) or ((ng / neutral).toInt() shl 8) or (nb / neutral).toInt()
+        } else null
+
+        // Oscura
+        if (meanL < 0.18f && dark >= nf * 0.70f) return CoverAnalysis(CoverKind.DARK, base, accent)
+
+        // Metal: rango de luz amplio (percentiles 5–95), algo de brillo y transiciones suaves
+        var acc = 0; var p5 = 0f; var p95 = 1f; var got5 = false
+        for (i in hist.indices) {
+            acc += hist[i]
+            if (!got5 && acc >= nf * 0.05f) { p5 = i / 20f; got5 = true }
+            if (acc >= nf * 0.95f) { p95 = i / 20f; break }
+        }
+        var diff = 0.0; var dn = 0
+        for (y in frame until SIZE - frame - 1) for (x in frame until SIZE - frame - 1) {
+            val l = lum[y * SIZE + x]
+            diff += abs(l - lum[y * SIZE + x + 1]) + abs(l - lum[(y + 1) * SIZE + x]); dn += 2
+        }
+        val roughness = (diff / dn).toFloat()
+        val smooth = stdL > 0.12f && roughness / stdL < 0.30f
+        val metal = smooth && p95 - p5 >= 0.40f && bright >= nf * 0.04f
+
+        return when {
+            metal && (goldFamily || warmChroma > coolChroma * 1.5 && goldFrac >= 0.10f) ->
+                CoverAnalysis(CoverKind.METAL_GOLD, base, accent)
+            metal -> CoverAnalysis(CoverKind.METAL_SILVER, base, accent)
+            neutralFamily -> CoverAnalysis(CoverKind.NEUTRAL, base, accent)
+            else -> CoverAnalysis(CoverKind.COLOR, null, accent) // dorado pero sin brillo de metal: es un color
+        }
+    }
+
+    /**
+     * Color "de luz" para portadas no de color (halo, bordes, vinilo, mini reproductor):
+     * el acento si lo hay; si no, plata/oro o un gris claro.
+     */
+    fun lightFor(a: CoverAnalysis): Int? = when (a.kind) {
+        CoverKind.COLOR -> null
+        CoverKind.METAL_SILVER -> SILVER
+        CoverKind.METAL_GOLD -> GOLD
+        CoverKind.DARK -> a.accent ?: 0xFF9DA3AC.toInt()
+        CoverKind.NEUTRAL -> a.accent ?: a.base
+    }
 
     fun pick(bitmap: Bitmap, isDark: Boolean, mode: String): Int? {
         val p = Palette.from(bitmap).maximumColorCount(16).generate()
@@ -56,6 +205,18 @@ object CoverColor {
             if (ColorUtils.calculateLuminance(ColorUtils.HSLToColor(hsl)) > max) hi = mid else lo = mid
         }
         hsl[2] = lo
+        return ColorUtils.HSLToColor(hsl)
+    }
+
+    /** Color con matiz [hue] y saturación [sat] cuya luminancia (WCAG) es [target]. */
+    fun withLuminance(hue: Float, sat: Float, target: Double): Int {
+        val hsl = floatArrayOf(hue, sat, 0.5f)
+        var lo = 0f; var hi = 1f
+        repeat(14) {
+            hsl[2] = (lo + hi) / 2
+            if (ColorUtils.calculateLuminance(ColorUtils.HSLToColor(hsl)) > target) hi = hsl[2] else lo = hsl[2]
+        }
+        hsl[2] = (lo + hi) / 2
         return ColorUtils.HSLToColor(hsl)
     }
 
