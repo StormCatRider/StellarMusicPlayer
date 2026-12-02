@@ -1,5 +1,6 @@
 package com.stellar.musicplayer.ui.home
 
+import com.stellar.musicplayer.data.t
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,7 +40,7 @@ fun MixScreen(mix: Mix, vm: PlayerViewModel, onBack: () -> Unit, onOpenPlayer: (
             .background(MaterialTheme.colorScheme.background)
             .systemBarsPadding()
     ) {
-        ScreenHeader(mix.title, "${mix.songs.size} canciones · ${mix.subtitle}", Icons.AutoMirrored.Rounded.ArrowBack, onBack)
+        ScreenHeader(mix.title, t("${mix.songs.size} songs · ${mix.subtitle}", "${mix.songs.size} canciones · ${mix.subtitle}"), Icons.AutoMirrored.Rounded.ArrowBack, onBack)
         LazyColumn(Modifier.weight(1f)) {
             item {
                 PlayShuffleRow(
@@ -51,7 +52,7 @@ fun MixScreen(mix: Mix, vm: PlayerViewModel, onBack: () -> Unit, onOpenPlayer: (
                 SongRow(
                     s, vm, isCurrent = s.id == player.song?.id,
                     onClick = { vm.playSongs(mix.songs, i); onOpenPlayer() },
-                    note = if (showReasons) mix.reasons[s.id]?.let { "¿Por qué? $it" } else null,
+                    note = if (showReasons) mix.reasons[s.id]?.let { t("Why? $it", "¿Por qué? $it") } else null,
                     trailing = {
                         val pref = taste[s.path] ?: TasteStore.NORMAL
                         if (pref != TasteStore.NORMAL) {

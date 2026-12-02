@@ -1,5 +1,6 @@
 package com.stellar.musicplayer.ui.home
 
+import com.stellar.musicplayer.data.t
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -143,15 +144,15 @@ fun HomeScreen(
             ) {
                 Text(greeting(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Text(
-                    "${lib.songs.size} canciones",
+                    t("${lib.songs.size} songs", "${lib.songs.size} canciones"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            IconButton(onClick = onOpenSearch) { Icon(Icons.Rounded.Search, "Buscar") }
-            IconButton(onClick = onOpenStats) { Icon(Icons.Rounded.BarChart, "Estadísticas") }
-            IconButton(onClick = onOpenCar) { Icon(Icons.Rounded.DirectionsCar, "Modo coche") }
-            IconButton(onClick = onOpenSettings) { Icon(Icons.Rounded.Settings, "Ajustes") }
+            IconButton(onClick = onOpenSearch) { Icon(Icons.Rounded.Search, t("Search", "Buscar")) }
+            IconButton(onClick = onOpenStats) { Icon(Icons.Rounded.BarChart, t("Stats", "Estadísticas")) }
+            IconButton(onClick = onOpenCar) { Icon(Icons.Rounded.DirectionsCar, t("Car mode", "Modo coche")) }
+            IconButton(onClick = onOpenSettings) { Icon(Icons.Rounded.Settings, t("Settings", "Ajustes")) }
         }
 
         LazyColumn(
@@ -179,16 +180,16 @@ fun HomeScreen(
                         .padding(horizontal = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    QuickTile("Biblioteca", Icons.Rounded.LibraryMusic, Modifier.weight(1f)) { onNavigate(Pane.LIBRARY) }
-                    QuickTile("Favoritos", Icons.Rounded.Favorite, Modifier.weight(1f)) { onNavigate(Pane.FAVORITES) }
-                    QuickTile("Cola", Icons.AutoMirrored.Rounded.QueueMusic, Modifier.weight(1f)) { onNavigate(Pane.QUEUE) }
-                    QuickTile("Sonido", Icons.Rounded.Equalizer, Modifier.weight(1f)) { onNavigate(Pane.SOUND) }
+                    QuickTile(t("Library", "Biblioteca"), Icons.Rounded.LibraryMusic, Modifier.weight(1f)) { onNavigate(Pane.LIBRARY) }
+                    QuickTile(t("Favorites", "Favoritos"), Icons.Rounded.Favorite, Modifier.weight(1f)) { onNavigate(Pane.FAVORITES) }
+                    QuickTile(t("Queue", "Cola"), Icons.AutoMirrored.Rounded.QueueMusic, Modifier.weight(1f)) { onNavigate(Pane.QUEUE) }
+                    QuickTile(t("Sound", "Sonido"), Icons.Rounded.Equalizer, Modifier.weight(1f)) { onNavigate(Pane.SOUND) }
                 }
             }
 
             // Daily Mix
             if (mixes.isNotEmpty()) {
-                item { SectionTitle("Tus Daily Mix", "Se renuevan cada día · 😺 más · 😾 menos") }
+                item { SectionTitle(t("Your Daily Mixes", "Tus Daily Mix"), t("Refreshed daily · 😺 more · 😾 less", "Se renuevan cada día · 😺 más · 😾 menos")) }
                 item {
                     LazyRow(
                         contentPadding = PaddingValues(horizontal = 12.dp),
@@ -201,7 +202,7 @@ fun HomeScreen(
 
             // Continuar escuchando
             if (recent.isNotEmpty()) {
-                item { SectionTitle("Escuchado recientemente") }
+                item { SectionTitle(t("Recently played", "Escuchado recientemente")) }
                 item {
                     LazyRow(
                         contentPadding = PaddingValues(horizontal = 12.dp),
@@ -219,7 +220,7 @@ fun HomeScreen(
 
             // Agregados recientemente
             if (recentAlbums.isNotEmpty()) {
-                item { SectionTitle("Agregados recientemente") }
+                item { SectionTitle(t("Recently added", "Agregados recientemente")) }
                 item {
                     LazyRow(
                         contentPadding = PaddingValues(horizontal = 12.dp),
@@ -237,21 +238,21 @@ fun HomeScreen(
 
             // Estadísticas
             item {
-                SectionTitle("Tu música en números")
+                SectionTitle(t("Your music in numbers", "Tu música en números"))
                 Row(
                     Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    InfoTile("$weekMinutes min", "escuchados esta semana", Modifier.weight(1f), onOpenStats)
-                    InfoTile("Wrapped ${LocalDate.now().year}", "tu año en Stellar", Modifier.weight(1f), onOpenWrapped)
+                    InfoTile("$weekMinutes min", t("listened this week", "escuchados esta semana"), Modifier.weight(1f), onOpenStats)
+                    InfoTile("Wrapped ${LocalDate.now().year}", t("your year on Stellar", "tu año en Stellar"), Modifier.weight(1f), onOpenWrapped)
                 }
             }
 
             item {
                 Text(
-                    "↓ arriba: Sonido · ↑ al final: Biblioteca · ← Cola · → Favoritos",
+                    t("↓ at top: Sound · ↑ at bottom: Library · ← Queue · → Favorites", "↓ arriba: Sonido · ↑ al final: Biblioteca · ← Cola · → Favoritos"),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                     textAlign = TextAlign.Center,
@@ -266,9 +267,9 @@ fun HomeScreen(
 }
 
 private fun greeting(): String = when (LocalTime.now().hour) {
-    in 5..11 -> "Buenos días"
-    in 12..18 -> "Buenas tardes"
-    else -> "Buenas noches"
+    in 5..11 -> t("Good morning", "Buenos días")
+    in 12..18 -> t("Good afternoon", "Buenas tardes")
+    else -> t("Good evening", "Buenas noches")
 }
 
 @Composable
@@ -285,11 +286,11 @@ private fun ShuffleCard(count: Int, onShuffle: () -> Unit) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Aleatorio", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black, color = scheme.onPrimary)
-                Text("Toda tu música · $count canciones", color = scheme.onPrimary.copy(alpha = 0.85f))
+                Text(t("Shuffle", "Aleatorio"), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black, color = scheme.onPrimary)
+                Text(t("All your music · $count songs", "Toda tu música · $count canciones"), color = scheme.onPrimary.copy(alpha = 0.85f))
             }
             Surface(shape = RoundedCornerShape(50), color = scheme.onPrimary.copy(alpha = 0.2f)) {
-                Icon(Icons.Rounded.Shuffle, "Aleatorio", tint = scheme.onPrimary, modifier = Modifier.padding(14.dp).size(36.dp))
+                Icon(Icons.Rounded.Shuffle, t("Shuffle", "Aleatorio"), tint = scheme.onPrimary, modifier = Modifier.padding(14.dp).size(36.dp))
             }
         }
     }

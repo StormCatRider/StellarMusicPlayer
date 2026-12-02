@@ -1,5 +1,6 @@
 package com.stellar.musicplayer.ui.lyrics
 
+import com.stellar.musicplayer.data.t
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -116,13 +117,13 @@ fun LyricsEditorDialog(
             text = parsed.lines.joinToString("\n") { it.text }
             times.clear()
             times.addAll(parsed.lines.map { if (parsed.synced) it.timeMs else null })
-            Toast.makeText(context, "Letra importada (${parsed.lines.size} líneas)", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, t("Lyrics imported (${parsed.lines.size} lines)", "Letra importada (${parsed.lines.size} líneas)"), Toast.LENGTH_SHORT).show()
         }
     }
 
     fun save() {
         if (!LyricsLoader.canReadFiles()) {
-            Toast.makeText(context, "Activa \"Acceso a todos los archivos\" para guardar el .lrc", Toast.LENGTH_LONG).show()
+            Toast.makeText(context, t("Turn on \"All files access\" to save the .lrc", "Activa \"Acceso a todos los archivos\" para guardar el .lrc"), Toast.LENGTH_LONG).show()
             if (Build.VERSION.SDK_INT >= 30) {
                 context.startActivity(
                     Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION)
@@ -133,7 +134,7 @@ fun LyricsEditorDialog(
         }
         scope.launch {
             val ok = LyricsWriter.save(song, LyricsWriter.build(song, lines, times.toList()))
-            Toast.makeText(context, if (ok) "Letra guardada" else "No se pudo guardar la letra", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, if (ok) t("Lyrics saved", "Letra guardada") else t("Couldn't save the lyrics", "No se pudo guardar la letra"), Toast.LENGTH_SHORT).show()
             if (ok) onSaved()
         }
     }
@@ -146,16 +147,16 @@ fun LyricsEditorDialog(
                 .systemBarsPadding()
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(4.dp)) {
-                IconButton(onClick = onDismiss) { Icon(Icons.Rounded.Close, "Cerrar") }
+                IconButton(onClick = onDismiss) { Icon(Icons.Rounded.Close, t("Close", "Cerrar")) }
                 Column(Modifier.weight(1f)) {
-                    Text("Letra", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text(t("Lyrics", "Letra"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     Text(song.title, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                 }
-                TextButton(onClick = ::save, enabled = lines.isNotEmpty()) { Text("Guardar") }
+                TextButton(onClick = ::save, enabled = lines.isNotEmpty()) { Text(t("Save", "Guardar")) }
             }
             TabRow(selectedTabIndex = tab) {
-                Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Escribir") })
-                Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Sincronizar") })
+                Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text(t("Write", "Escribir")) })
+                Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text(t("Sync", "Sincronizar")) })
             }
 
             if (tab == 0) {
@@ -167,19 +168,19 @@ fun LyricsEditorDialog(
                     OutlinedButton(onClick = { importer.launch(arrayOf("*/*")) }) {
                         Icon(Icons.Rounded.FileOpen, null)
                         Spacer(Modifier.width(6.dp))
-                        Text("Importar archivo .lrc")
+                        Text(t("Import .lrc file", "Importar archivo .lrc"))
                     }
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(
                         value = text,
                         onValueChange = { text = it },
-                        label = { Text("Escribe o pega la letra (una línea por renglón)") },
+                        label = { Text(t("Type or paste the lyrics (one line per row)", "Escribe o pega la letra (una línea por renglón)")) },
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f),
                     )
                     Text(
-                        "Luego ve a \"Sincronizar\" para marcar el tiempo de cada línea, o guarda así como letra simple.",
+                        t("Then go to \"Sync\" to mark the time of each line, or save it as plain lyrics.", "Luego ve a \"Sincronizar\" para marcar el tiempo de cada línea, o guarda así como letra simple."),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 6.dp),
@@ -220,14 +221,14 @@ private fun SyncTab(
 
     Column(modifier.padding(12.dp)) {
         if (lines.isEmpty()) {
-            Text("Primero escribe o importa la letra en la pestaña \"Escribir\".", color = scheme.onSurfaceVariant)
+            Text(t("First type or import the lyrics in the \"Write\" tab.", "Primero escribe o importa la letra en la pestaña \"Escribir\"."), color = scheme.onSurfaceVariant)
             return@Column
         }
         if (!isThisSong) {
-            Text("Reproduce esta canción para sincronizar.", color = scheme.error)
+            Text(t("Play this song to sync.", "Reproduce esta canción para sincronizar."), color = scheme.error)
         }
         Text(
-            "Toca \"Marcar\" justo cuando empiece cada línea. Toca una línea para volver a ella.",
+            t("Tap \"Mark\" right when each line starts. Tap a line to go back to it.", "Toca \"Marcar\" justo cuando empiece cada línea. Toca una línea para volver a ella."),
             style = MaterialTheme.typography.bodySmall,
             color = scheme.onSurfaceVariant,
         )
@@ -241,16 +242,16 @@ private fun SyncTab(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = { vm.seekTo(0); if (!isPlaying) vm.playPause(); onCursor(0) }) {
-                Icon(Icons.Rounded.Replay, "Desde el inicio")
+                Icon(Icons.Rounded.Replay, t("From the start", "Desde el inicio"))
             }
             IconButton(onClick = vm::playPause) {
-                Icon(if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Reproducir/pausar")
+                Icon(if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, t("Play/pause", "Reproducir/pausar"))
             }
             IconButton(onClick = {
                 val prev = (cursor - 1).coerceAtLeast(0)
                 if (prev < times.size) times[prev] = null
                 onCursor(prev)
-            }) { Icon(Icons.AutoMirrored.Rounded.Undo, "Deshacer") }
+            }) { Icon(Icons.AutoMirrored.Rounded.Undo, t("Undo", "Deshacer")) }
             Button(
                 onClick = {
                     if (cursor < lines.size) {
@@ -260,7 +261,7 @@ private fun SyncTab(
                 },
                 enabled = isThisSong && cursor < lines.size,
                 modifier = Modifier.weight(1f).height(56.dp),
-            ) { Text(if (cursor < lines.size) "Marcar línea ${cursor + 1}" else "¡Listo! Guarda arriba") }
+            ) { Text(if (cursor < lines.size) t("Mark line ${cursor + 1}", "Marcar línea ${cursor + 1}") else t("Done! Save above", "¡Listo! Guarda arriba")) }
         }
         LazyColumn(
             state = listState,

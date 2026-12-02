@@ -89,8 +89,8 @@ data class Library(
 fun folderDisplayName(path: String): String {
     val name = path.trimEnd('/').substringAfterLast('/')
     return when {
-        path == "/storage/emulated/0" -> "Memoria interna"
-        path.startsWith("/storage/") && path.count { it == '/' } == 2 && name != "emulated" -> "Tarjeta SD ($name)"
+        path == "/storage/emulated/0" -> t("Internal storage", "Memoria interna")
+        path.startsWith("/storage/") && path.count { it == '/' } == 2 && name != "emulated" -> t("SD card ($name)", "Tarjeta SD ($name)")
         name.isEmpty() -> path
         else -> name
     }

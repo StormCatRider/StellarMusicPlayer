@@ -1,5 +1,6 @@
 package com.stellar.musicplayer.ui.settings
 
+import com.stellar.musicplayer.data.t
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -71,7 +72,9 @@ import com.stellar.musicplayer.R
 import com.stellar.musicplayer.ui.theme.themedLogo
 import com.stellar.musicplayer.data.ArtworkLoader
 import com.stellar.musicplayer.data.LyricsLoader
+import com.stellar.musicplayer.data.I18n
 import com.stellar.musicplayer.data.MusicRepository
+import com.stellar.musicplayer.ui.components.SelectableChip
 import com.stellar.musicplayer.data.SettingsStore
 import com.stellar.musicplayer.ui.theme.Palettes
 import com.stellar.musicplayer.ui.theme.StellarPalette
@@ -107,8 +110,8 @@ fun SettingsScreen(onBack: () -> Unit) {
             .systemBarsPadding()
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(4.dp)) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Volver") }
-            Text("Ajustes", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, t("Back", "Volver")) }
+            Text(t("Settings", "Ajustes"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         }
 
         Column(
@@ -117,8 +120,27 @@ fun SettingsScreen(onBack: () -> Unit) {
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 12.dp)
         ) {
+            // ---------- Idioma ----------
+            Group(t("Language", "Idioma")) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(
+                        I18n.SYSTEM to t("Phone's language", "El del teléfono"),
+                        I18n.ES to "Español",
+                        I18n.EN to "English",
+                    ).forEach { (id, label) ->
+                        SelectableChip(label, settings.language == id) {
+                            if (settings.language != id) {
+                                SettingsStore.update { it.copy(language = id) }
+                                // Nombres como "Artista desconocido" se ponen al leer la biblioteca
+                                scope.launch { MusicRepository.scan() }
+                            }
+                        }
+                    }
+                }
+            }
+
             // ---------- Temas ----------
-            Group("Tema") {
+            Group(t("Theme", "Tema")) {
                 val current = Palettes.resolve(settings.themeId, settings.customThemes)
                 Row(
                     Modifier
@@ -146,46 +168,46 @@ fun SettingsScreen(onBack: () -> Unit) {
                     ) {
                         Text(current.name, fontWeight = FontWeight.Medium)
                         Text(
-                            "${Palettes.all(settings.customThemes).size} temas disponibles",
+                            t("${Palettes.all(settings.customThemes).size} themes available", "${Palettes.all(settings.customThemes).size} temas disponibles"),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    OutlinedButton(onClick = { themesOpen = true }) { Text("Cambiar") }
+                    OutlinedButton(onClick = { themesOpen = true }) { Text(t("Change", "Cambiar")) }
                 }
                 ToggleRow(
-                    "Icono de la app según el tema",
-                    "Cambia al salir de Stellar; el lanzador puede tardar unos segundos en mostrarlo",
+                    t("App icon follows the theme", "Icono de la app según el tema"),
+                    t("Changes when you leave Stellar; your launcher may take a few seconds to show it", "Cambia al salir de Stellar; el lanzador puede tardar unos segundos en mostrarlo"),
                     settings.themedIcon,
                 ) { v -> SettingsStore.update { it.copy(themedIcon = v) } }
             }
 
             // ---------- Reproductor ----------
-            Group("Reproductor") {
-                ToggleRow("Fondo con el color de la portada", "Como el Walkman: el fondo toma el color del álbum", settings.coverTint) { v ->
+            Group(t("Player", "Reproductor")) {
+                ToggleRow(t("Background with the cover color", "Fondo con el color de la portada"), t("Like the Walkman: the background takes the album's color", "Como el Walkman: el fondo toma el color del álbum"), settings.coverTint) { v ->
                     SettingsStore.update { it.copy(coverTint = v) }
                 }
-                ToggleRow("Mostrar información técnica", "Códec, kHz, bits, kbps y sello Hi-Res", settings.showTechInfo) { v ->
+                ToggleRow(t("Show technical info", "Mostrar información técnica"), t("Codec, kHz, bits, kbps and Hi-Res badge", "Códec, kHz, bits, kbps y sello Hi-Res"), settings.showTechInfo) { v ->
                     SettingsStore.update { it.copy(showTechInfo = v) }
                 }
                 ToggleRow(
-                    "Reanudar al conectar audífonos",
-                    "Cable, USB o Bluetooth (con la app abierta o en segundo plano)",
+                    t("Resume when headphones connect", "Reanudar al conectar audífonos"),
+                    t("Wired, USB or Bluetooth (with the app open or in the background)", "Cable, USB o Bluetooth (con la app abierta o en segundo plano)"),
                     settings.resumeOnHeadphones,
                 ) { v -> SettingsStore.update { it.copy(resumeOnHeadphones = v) } }
                 ToggleRow(
-                    "¿Por qué esta canción? (mixes)",
-                    "En los Daily Mix, una línea debajo de cada canción explica por qué salió",
+                    t("Why this song? (mixes)", "¿Por qué esta canción? (mixes)"),
+                    t("In Daily Mixes, a line under each song explains why it was picked", "En los Daily Mix, una línea debajo de cada canción explica por qué salió"),
                     settings.showMixReasons,
                 ) { v -> SettingsStore.update { it.copy(showMixReasons = v) } }
                 ToggleRow(
-                    "Mostrar Stellar sobre la pantalla de bloqueo",
-                    "Si bloqueas con Stellar abierto, lo ves al prender la pantalla sin desbloquear",
+                    t("Show Stellar over the lock screen", "Mostrar Stellar sobre la pantalla de bloqueo"),
+                    t("If you lock with Stellar open, you'll see it when you turn on the screen, without unlocking", "Si bloqueas con Stellar abierto, lo ves al prender la pantalla sin desbloquear"),
                     settings.showOnLockScreen,
                 ) { v -> SettingsStore.update { it.copy(showOnLockScreen = v) } }
             }
 
-            Group("Aspecto") {
+            Group(t("Appearance", "Aspecto")) {
                 Row(
                     Modifier
                         .fillMaxWidth()
@@ -195,9 +217,9 @@ fun SettingsScreen(onBack: () -> Unit) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text("Portada, color, fondo animado y luz", fontWeight = FontWeight.SemiBold)
+                        Text(t("Cover, color, animated background and light", "Portada, color, fondo animado y luz"), fontWeight = FontWeight.SemiBold)
                         Text(
-                            "Con vista previa en vivo",
+                            t("With live preview", "Con vista previa en vivo"),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -206,28 +228,28 @@ fun SettingsScreen(onBack: () -> Unit) {
                 }
             }
             Group("Hi-Fi") { HifiSettings() }
-            Group("Volumen") { VolumeSettings() }
-            Group("Modo coche") { CarSettings() }
+            Group(t("Volume", "Volumen")) { VolumeSettings() }
+            Group(t("Car mode", "Modo coche")) { CarSettings() }
 
             // ---------- Biblioteca ----------
-            Group("Biblioteca") {
-                Text("${lib.songs.size} canciones · ${lib.albums.size} álbumes · ${lib.artists.size} artistas")
+            Group(t("Library", "Biblioteca")) {
+                Text(t("${lib.songs.size} songs · ${lib.albums.size} albums · ${lib.artists.size} artists", "${lib.songs.size} canciones · ${lib.albums.size} álbumes · ${lib.artists.size} artistas"))
                 Spacer(Modifier.height(8.dp))
                 OutlinedButton(onClick = { pickFolders = true }) {
                     Text(
-                        if (settings.excludedFolders.isEmpty()) "Elegir carpetas (todas incluidas)"
-                        else "Elegir carpetas (${settings.excludedFolders.size} excluidas)"
+                        if (settings.excludedFolders.isEmpty()) t("Choose folders (all included)", "Elegir carpetas (todas incluidas)")
+                        else t("Choose folders (${settings.excludedFolders.size} excluded)", "Elegir carpetas (${settings.excludedFolders.size} excluidas)")
                     )
                 }
                 Spacer(Modifier.height(8.dp))
-                Text("Ignorar audios de menos de ${settings.minDurationSec} s", style = MaterialTheme.typography.labelLarge)
+                Text(t("Ignore audio shorter than ${settings.minDurationSec} s", "Ignorar audios de menos de ${settings.minDurationSec} s"), style = MaterialTheme.typography.labelLarge)
                 Slider(
                     value = settings.minDurationSec.toFloat(),
                     onValueChange = { v -> SettingsStore.update { it.copy(minDurationSec = (v / 5).roundToInt() * 5) } },
                     valueRange = 0f..120f,
                 )
                 Text(
-                    "Sirve para ocultar notas de voz y tonos de notificación.",
+                    t("Hides voice notes and notification sounds.", "Sirve para ocultar notas de voz y tonos de notificación."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -238,21 +260,21 @@ fun SettingsScreen(onBack: () -> Unit) {
                         scope.launch {
                             ArtworkLoader.clear()
                             val l = MusicRepository.scan()
-                            Toast.makeText(context, "${l.songs.size} canciones encontradas", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, t("${l.songs.size} songs found", "${l.songs.size} canciones encontradas"), Toast.LENGTH_SHORT).show()
                         }
                     },
                 ) {
                     Icon(Icons.Rounded.Refresh, null)
                     Spacer(Modifier.width(6.dp))
-                    Text(if (scanning) "Escaneando…" else "Volver a escanear")
+                    Text(if (scanning) t("Scanning…", "Escaneando…") else t("Scan again", "Volver a escanear"))
                 }
             }
 
             // ---------- Letras ----------
-            Group("Letras (.lrc)") {
+            Group(t("Lyrics (.lrc)", "Letras (.lrc)")) {
                 Text(
-                    "Stellar busca un archivo .lrc con el mismo nombre que la canción, en la misma carpeta. " +
-                        "Ejemplo: 01 Canción.flac → 01 Canción.lrc",
+                    t("Stellar looks for a .lrc file with the same name as the song, in the same folder. ", "Stellar busca un archivo .lrc con el mismo nombre que la canción, en la misma carpeta. ") +
+                        t("Example: 01 Song.flac → 01 Song.lrc", "Ejemplo: 01 Canción.flac → 01 Canción.lrc"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -261,7 +283,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Rounded.Check, null, tint = MaterialTheme.colorScheme.primary)
                         Spacer(Modifier.width(6.dp))
-                        Text("Acceso a archivos concedido")
+                        Text(t("File access granted", "Acceso a archivos concedido"))
                     }
                 } else if (Build.VERSION.SDK_INT >= 30) {
                     OutlinedButton(onClick = {
@@ -269,12 +291,12 @@ fun SettingsScreen(onBack: () -> Unit) {
                             Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION)
                                 .setData(Uri.parse("package:${context.packageName}"))
                         )
-                    }) { Text("Permitir acceso a archivos") }
+                    }) { Text(t("Allow file access", "Permitir acceso a archivos")) }
                 }
             }
 
             // ---------- Acerca de ----------
-            Group("Acerca de") {
+            Group(t("About", "Acerca de")) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Image(
                         painterResource(themedLogo()), null,
@@ -288,9 +310,9 @@ fun SettingsScreen(onBack: () -> Unit) {
                             runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }
                                 .getOrNull() ?: "?"
                         }
-                        Text("Versión $version · 100 % offline", style = MaterialTheme.typography.bodySmall)
+                        Text(t("Version $version · 100% offline", "Versión $version · 100 % offline"), style = MaterialTheme.typography.bodySmall)
                         Text(
-                            "Diseño inspirado en el Walkman",
+                            t("Design inspired by the Walkman", "Diseño inspirado en el Walkman"),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -304,16 +326,16 @@ fun SettingsScreen(onBack: () -> Unit) {
                         }
                     },
                     modifier = Modifier.padding(top = 12.dp),
-                ) { Text("☕ Apoyar en Ko-fi") }
+                ) { Text(t("☕ Support on Ko-fi", "☕ Apoyar en Ko-fi")) }
                 Text(
-                    "Tanto amó Dios al mundo que le envió a su Hijo único, para que todo el que crea en Él " +
-                        "no se pierda, sino tenga vida eterna.",
+                    t("For God so loved the world that he gave his one and only Son, ", "Tanto amó Dios al mundo que le envió a su Hijo único, para que todo el que crea en Él ") +
+                        t("that whoever believes in him shall not perish but have eternal life.", "no se pierda, sino tenga vida eterna."),
                     style = MaterialTheme.typography.bodySmall,
                     fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
                     modifier = Modifier.padding(top = 14.dp),
                 )
                 Text(
-                    "Jn 3,16",
+                    t("John 3:16", "Jn 3,16"),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 2.dp),
@@ -452,11 +474,11 @@ private fun ThemeSwatch(
                 modifier = Modifier.weight(1f),
             )
             if (onEdit != null) {
-                Icon(Icons.Rounded.Edit, "Editar", modifier = Modifier.size(16.dp).clickable(onClick = onEdit))
+                Icon(Icons.Rounded.Edit, t("Edit", "Editar"), modifier = Modifier.size(16.dp).clickable(onClick = onEdit))
             }
             if (onDelete != null) {
                 Spacer(Modifier.width(4.dp))
-                Icon(Icons.Rounded.Delete, "Borrar", modifier = Modifier.size(16.dp).clickable(onClick = onDelete))
+                Icon(Icons.Rounded.Delete, t("Delete", "Borrar"), modifier = Modifier.size(16.dp).clickable(onClick = onDelete))
             }
         }
     }
@@ -474,8 +496,8 @@ private fun ThemePickerDialog(onEdit: (StellarPalette) -> Unit, onDismiss: () ->
                 .systemBarsPadding()
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(4.dp)) {
-                IconButton(onClick = onDismiss) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Volver") }
-                Text("Temas", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                IconButton(onClick = onDismiss) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, t("Back", "Volver")) }
+                Text(t("Themes", "Temas"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             }
             Column(
                 Modifier
@@ -512,7 +534,7 @@ private fun ThemePickerDialog(onEdit: (StellarPalette) -> Unit, onDismiss: () ->
                         val base = Palettes.resolve(settings.themeId, settings.customThemes)
                         onEdit(base.copy(
                             id = "custom_${System.currentTimeMillis()}",
-                            name = "Mi tema",
+                            name = t("My theme", "Mi tema"),
                             isCustom = true,
                         ))
                     },
@@ -520,7 +542,7 @@ private fun ThemePickerDialog(onEdit: (StellarPalette) -> Unit, onDismiss: () ->
                 ) {
                     Icon(Icons.Rounded.Add, null)
                     Spacer(Modifier.width(6.dp))
-                    Text("Crear mi propio tema")
+                    Text(t("Create my own theme", "Crear mi propio tema"))
                 }
                 Spacer(Modifier.height(24.dp))
             }

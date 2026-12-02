@@ -1,5 +1,6 @@
 package com.stellar.musicplayer.ui.library
 
+import com.stellar.musicplayer.data.t
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -91,7 +92,7 @@ private sealed interface LibDest {
     data class PlaylistD(val name: String) : LibDest
 }
 
-private val tabs = listOf("Canciones", "Álbumes", "Artistas", "Géneros", "Carpetas", "Playlists")
+private val tabs = listOf(t("Songs", "Canciones"), t("Albums", "Álbumes"), t("Artists", "Artistas"), t("Genres", "Géneros"), t("Folders", "Carpetas"), "Playlists")
 
 @Composable
 fun LibraryScreen(vm: PlayerViewModel, onBack: () -> Unit, onOpenPlayer: () -> Unit = onBack) {
@@ -119,13 +120,13 @@ fun LibraryScreen(vm: PlayerViewModel, onBack: () -> Unit, onOpenPlayer: () -> U
         val dest = stack.lastOrNull()
         if (dest == null) {
             ScreenHeader(
-                title = "Biblioteca",
-                subtitle = "${lib.songs.size} canciones · ${lib.albums.size} álbumes",
+                title = t("Library", "Biblioteca"),
+                subtitle = t("${lib.songs.size} songs · ${lib.albums.size} albums", "${lib.songs.size} canciones · ${lib.albums.size} álbumes"),
                 backIcon = Icons.Rounded.KeyboardArrowDown,
                 onBack = onBack,
                 actions = {
                     IconButton(onClick = { searching = !searching; if (!searching) query = "" }) {
-                        Icon(if (searching) Icons.Rounded.Close else Icons.Rounded.Search, "Buscar")
+                        Icon(if (searching) Icons.Rounded.Close else Icons.Rounded.Search, t("Search", "Buscar"))
                     }
                 },
             )
@@ -133,7 +134,7 @@ fun LibraryScreen(vm: PlayerViewModel, onBack: () -> Unit, onOpenPlayer: () -> U
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
-                    placeholder = { Text("Buscar canción, artista, álbum…") },
+                    placeholder = { Text(t("Search song, artist, album…", "Buscar canción, artista, álbum…")) },
                     singleLine = true,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -159,13 +160,13 @@ fun LibraryScreen(vm: PlayerViewModel, onBack: () -> Unit, onOpenPlayer: () -> U
                         lib.artists.filter { q.isEmpty() || it.name.lowercase().contains(q) },
                         icon = Icons.Rounded.Person,
                         title = { it.name },
-                        subtitle = { "${it.albumCount} álbumes · ${it.songs.size} canciones" },
+                        subtitle = { t("${it.albumCount} albums · ${it.songs.size} songs", "${it.albumCount} álbumes · ${it.songs.size} canciones") },
                     ) { stack += LibDest.ArtistD(it.name) }
                     3 -> SimpleList(
                         lib.genres.filter { q.isEmpty() || it.name.lowercase().contains(q) },
                         icon = Icons.Rounded.Category,
                         title = { it.name },
-                        subtitle = { "${it.songs.size} canciones" },
+                        subtitle = { t("${it.songs.size} songs", "${it.songs.size} canciones") },
                     ) { stack += LibDest.GenreD(it.name) }
                     4 -> FolderView(lib.rootFolder, vm, currentId) { stack += LibDest.FolderD(it) }
                     5 -> PlaylistsTab(vm) { stack += LibDest.PlaylistD(it) }
@@ -182,7 +183,7 @@ fun LibraryScreen(vm: PlayerViewModel, onBack: () -> Unit, onOpenPlayer: () -> U
                     }
                     is LibDest.GenreD -> lib.genres.firstOrNull { it.name == dest.name }?.let { g ->
                         Column {
-                            ScreenHeader(g.name, "${g.songs.size} canciones", Icons.Rounded.KeyboardArrowDown, back)
+                            ScreenHeader(g.name, t("${g.songs.size} songs", "${g.songs.size} canciones"), Icons.Rounded.KeyboardArrowDown, back)
                             PlayShuffleRow({ vm.playSongs(g.songs) }, { vm.playSongs(g.songs, shuffle = true) })
                             SongList(g.songs, vm, currentId)
                         }
@@ -204,7 +205,7 @@ fun LibraryScreen(vm: PlayerViewModel, onBack: () -> Unit, onOpenPlayer: () -> U
 @Composable
 private fun SongList(songs: List<Song>, vm: PlayerViewModel, currentId: Long?) {
     if (songs.isEmpty()) {
-        EmptyMessage("No hay canciones")
+        EmptyMessage(t("No songs", "No hay canciones"))
         return
     }
     LazyColumn(Modifier.fillMaxSize()) {
@@ -224,7 +225,7 @@ private fun <T> SimpleList(
     onClick: (T) -> Unit,
 ) {
     if (entries.isEmpty()) {
-        EmptyMessage("Nada por aquí")
+        EmptyMessage(t("Nothing here", "Nada por aquí"))
         return
     }
     LazyColumn(Modifier.fillMaxSize()) {
@@ -253,7 +254,7 @@ private fun <T> SimpleList(
 @Composable
 private fun AlbumGrid(albums: List<Album>, onClick: (Album) -> Unit) {
     if (albums.isEmpty()) {
-        EmptyMessage("No hay álbumes")
+        EmptyMessage(t("No albums", "No hay álbumes"))
         return
     }
     LazyVerticalGrid(
@@ -307,7 +308,7 @@ private fun AlbumDetail(album: Album, vm: PlayerViewModel, currentId: Long?, onB
                     Text(album.artist, color = MaterialTheme.colorScheme.primary)
                     val total = album.songs.sumOf { it.durationMs } / 60000
                     Text(
-                        listOfNotNull(album.year.takeIf { it > 0 }?.toString(), "${album.songs.size} canciones", "$total min")
+                        listOfNotNull(album.year.takeIf { it > 0 }?.toString(), t("${album.songs.size} songs", "${album.songs.size} canciones"), "$total min")
                             .joinToString(" · "),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -342,10 +343,10 @@ private fun ArtistDetail(
     onAlbum: (Album) -> Unit,
 ) {
     LazyColumn(Modifier.fillMaxSize()) {
-        item { ScreenHeader(name, "${songs.size} canciones", Icons.Rounded.KeyboardArrowDown, onBack) }
+        item { ScreenHeader(name, t("${songs.size} songs", "${songs.size} canciones"), Icons.Rounded.KeyboardArrowDown, onBack) }
         if (albums.isNotEmpty()) {
             item {
-                Text("Álbumes", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(16.dp, 8.dp))
+                Text(t("Albums", "Álbumes"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(16.dp, 8.dp))
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -387,7 +388,7 @@ private fun FolderView(dir: String, vm: PlayerViewModel, currentId: Long?, onOpe
                         .weight(1f)
                 ) {
                     Text(folderDisplayName(path), fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("$count canciones", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(t("$count songs", "$count canciones"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -395,7 +396,7 @@ private fun FolderView(dir: String, vm: PlayerViewModel, currentId: Long?, onOpe
         itemsIndexed(songs, key = { _, s -> s.id }) { i, s ->
             SongRow(s, vm, isCurrent = s.id == currentId, onClick = { vm.playSongs(songs, i) })
         }
-        if (subfolders.isEmpty() && songs.isEmpty()) item { EmptyMessage("Carpeta vacía") }
+        if (subfolders.isEmpty() && songs.isEmpty()) item { EmptyMessage(t("Empty folder", "Carpeta vacía")) }
     }
 }
 
@@ -411,11 +412,11 @@ private fun PlaylistsTab(vm: PlayerViewModel, onOpen: (String) -> Unit) {
 
     val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
-            val fileName = uri.lastPathSegment?.substringAfterLast('/')?.substringBeforeLast('.') ?: "Importada"
+            val fileName = uri.lastPathSegment?.substringAfterLast('/')?.substringBeforeLast('.') ?: t("Imported", "Importada")
             val n = runCatching { PlaylistStore.importM3u(context, uri, fileName) }.getOrDefault(-1)
             Toast.makeText(
                 context,
-                if (n >= 0) "Importadas $n canciones" else "No se pudo importar",
+                if (n >= 0) t("Imported $n songs", "Importadas $n canciones") else t("Couldn't import", "No se pudo importar"),
                 Toast.LENGTH_SHORT,
             ).show()
         }
@@ -430,14 +431,14 @@ private fun PlaylistsTab(vm: PlayerViewModel, onOpen: (String) -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 TextButton(onClick = { creating = true }) {
-                    Icon(Icons.Rounded.Add, null); Spacer(Modifier.width(4.dp)); Text("Nueva")
+                    Icon(Icons.Rounded.Add, null); Spacer(Modifier.width(4.dp)); Text(t("New", "Nueva"))
                 }
                 TextButton(onClick = { importer.launch(arrayOf("audio/x-mpegurl", "audio/mpegurl", "application/vnd.apple.mpegurl", "*/*")) }) {
-                    Icon(Icons.Rounded.FileDownload, null); Spacer(Modifier.width(4.dp)); Text("Importar .m3u")
+                    Icon(Icons.Rounded.FileDownload, null); Spacer(Modifier.width(4.dp)); Text(t("Import .m3u", "Importar .m3u"))
                 }
             }
         }
-        if (playlists.isEmpty()) item { EmptyMessage("Aún no tienes playlists") }
+        if (playlists.isEmpty()) item { EmptyMessage(t("You don't have any playlists yet", "Aún no tienes playlists")) }
         items(playlists, key = { it.name }) { p ->
             Row(
                 Modifier
@@ -453,7 +454,7 @@ private fun PlaylistsTab(vm: PlayerViewModel, onOpen: (String) -> Unit) {
                         .weight(1f)
                 ) {
                     Text(p.name, fontWeight = FontWeight.Medium)
-                    Text("${p.paths.size} canciones", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(t("${p.paths.size} songs", "${p.paths.size} canciones"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -462,14 +463,14 @@ private fun PlaylistsTab(vm: PlayerViewModel, onOpen: (String) -> Unit) {
     if (creating) {
         AlertDialog(
             onDismissRequest = { creating = false },
-            title = { Text("Nueva playlist") },
-            text = { OutlinedTextField(name, { name = it }, singleLine = true, label = { Text("Nombre") }) },
+            title = { Text(t("New playlist", "Nueva playlist")) },
+            text = { OutlinedTextField(name, { name = it }, singleLine = true, label = { Text(t("Name", "Nombre")) }) },
             confirmButton = {
                 TextButton(enabled = name.isNotBlank(), onClick = {
                     PlaylistStore.create(name); name = ""; creating = false
-                }) { Text("Crear") }
+                }) { Text(t("Create", "Crear")) }
             },
-            dismissButton = { TextButton(onClick = { creating = false }) { Text("Cancelar") } },
+            dismissButton = { TextButton(onClick = { creating = false }) { Text(t("Cancel", "Cancelar")) } },
         )
     }
 }
@@ -486,22 +487,22 @@ private fun PlaylistDetail(name: String, vm: PlayerViewModel, currentId: Long?, 
     val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("audio/x-mpegurl")) { uri ->
         if (uri != null) scope.launch {
             runCatching { PlaylistStore.exportM3u(context, uri, playlist) }
-            Toast.makeText(context, "Playlist exportada", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, t("Playlist exported", "Playlist exportada"), Toast.LENGTH_SHORT).show()
         }
     }
 
     LazyColumn(Modifier.fillMaxSize()) {
         item {
             ScreenHeader(
-                playlist.name, "${songs.size} canciones", Icons.Rounded.KeyboardArrowDown, onBack,
+                playlist.name, t("${songs.size} songs", "${songs.size} canciones"), Icons.Rounded.KeyboardArrowDown, onBack,
                 actions = {
-                    IconButton(onClick = { exporter.launch("${playlist.name}.m3u") }) { Icon(Icons.Rounded.FileUpload, "Exportar") }
-                    IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Rounded.Delete, "Borrar playlist") }
+                    IconButton(onClick = { exporter.launch("${playlist.name}.m3u") }) { Icon(Icons.Rounded.FileUpload, t("Export", "Exportar")) }
+                    IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Rounded.Delete, t("Delete playlist", "Borrar playlist")) }
                 },
             )
         }
         item { PlayShuffleRow({ vm.playSongs(songs) }, { vm.playSongs(songs, shuffle = true) }) }
-        if (songs.isEmpty()) item { EmptyMessage("Playlist vacía. Añade canciones desde el menú ⋮ de cada canción.") }
+        if (songs.isEmpty()) item { EmptyMessage(t("Empty playlist. Add songs from the ⋮ menu on each song.", "Playlist vacía. Añade canciones desde el menú ⋮ de cada canción.")) }
         itemsIndexed(songs) { i, s ->
             SongRow(
                 s, vm, isCurrent = s.id == currentId, onClick = { vm.playSongs(songs, i) },
@@ -509,7 +510,7 @@ private fun PlaylistDetail(name: String, vm: PlayerViewModel, currentId: Long?, 
                     IconButton(onClick = {
                         val idx = playlist.paths.indexOf(s.path)
                         if (idx >= 0) PlaylistStore.removeAt(playlist.name, idx)
-                    }) { Icon(Icons.Rounded.Close, "Quitar") }
+                    }) { Icon(Icons.Rounded.Close, t("Remove", "Quitar")) }
                 },
             )
         }
@@ -519,12 +520,12 @@ private fun PlaylistDetail(name: String, vm: PlayerViewModel, currentId: Long?, 
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text("¿Borrar \"${playlist.name}\"?") },
-            text = { Text("Las canciones no se borran del teléfono.") },
+            title = { Text(t("Delete \"${playlist.name}\"?", "¿Borrar \"${playlist.name}\"?")) },
+            text = { Text(t("The songs won't be deleted from your phone.", "Las canciones no se borran del teléfono.")) },
             confirmButton = {
-                TextButton(onClick = { confirmDelete = false; PlaylistStore.delete(playlist.name); onBack() }) { Text("Borrar") }
+                TextButton(onClick = { confirmDelete = false; PlaylistStore.delete(playlist.name); onBack() }) { Text(t("Delete", "Borrar")) }
             },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancelar") } },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(t("Cancel", "Cancelar")) } },
         )
     }
 }

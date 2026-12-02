@@ -1,5 +1,6 @@
 package com.stellar.musicplayer.ui.stats
 
+import com.stellar.musicplayer.data.t
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -68,8 +69,8 @@ fun StatsScreen(onBack: () -> Unit, onOpenWrapped: () -> Unit) {
             .systemBarsPadding()
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(4.dp)) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Volver") }
-            Text("Estadísticas", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, t("Back", "Volver")) }
+            Text(t("Stats", "Estadísticas"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
         }
         TabRow(selectedTabIndex = period.ordinal) {
             StatsPeriod.entries.forEach { p ->
@@ -81,11 +82,11 @@ fun StatsScreen(onBack: () -> Unit, onOpenWrapped: () -> Unit) {
                 Button(onClick = onOpenWrapped, modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
                     Icon(Icons.Rounded.AutoAwesome, null)
                     Spacer(Modifier.width(8.dp))
-                    Text("Ver mi Wrapped")
+                    Text(t("See my Wrapped", "Ver mi Wrapped"))
                 }
             }
             if (stats.plays == 0) {
-                item { EmptyMessage("Aún no hay reproducciones en este periodo. ¡Pon algo de música!") }
+                item { EmptyMessage(t("No plays in this period yet. Put on some music!", "Aún no hay reproducciones en este periodo. ¡Pon algo de música!")) }
                 return@LazyColumn
             }
             item {
@@ -95,34 +96,34 @@ fun StatsScreen(onBack: () -> Unit, onOpenWrapped: () -> Unit) {
                 }
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    BigNumber("${stats.activeDays}", "días con música", Modifier.weight(1f))
-                    BigNumber("${stats.streak} 🔥", "días seguidos", Modifier.weight(1f))
+                    BigNumber("${stats.activeDays}", t("days with music", "días con música"), Modifier.weight(1f))
+                    BigNumber("${stats.streak} 🔥", t("days in a row", "días seguidos"), Modifier.weight(1f))
                 }
             }
             item {
-                Title("¿A qué hora escuchas?")
+                Title(t("When do you listen?", "¿A qué hora escuchas?"))
                 HourChart(stats.hours)
                 stats.favoriteHour?.let {
                     Text(
-                        "Tu hora favorita: ${it}:00 · ${StatsCalculator.catPersonality(it).first}",
+                        t("Your favorite hour: ${it}:00 · ${StatsCalculator.catPersonality(it).first}", "Tu hora favorita: ${it}:00 · ${StatsCalculator.catPersonality(it).first}"),
                         style = MaterialTheme.typography.bodySmall,
                         color = scheme.onSurfaceVariant,
                     )
                 }
             }
-            item { Title("Top canciones") }
+            item { Title(t("Top songs", "Top canciones")) }
             items(stats.topSongs.size) { i ->
                 val (song, n) = stats.topSongs[i]
-                RankRow(i + 1, song.title, "${song.artist} · $n veces") {
+                RankRow(i + 1, song.title, t("${song.artist} · $n plays", "${song.artist} · $n veces")) {
                     Artwork(song, Modifier.size(44.dp), sizePx = 160, corner = 6.dp)
                 }
             }
-            item { Title("Top artistas") }
+            item { Title(t("Top artists", "Top artistas")) }
             items(stats.topArtists.size) { i ->
                 val (name, ms) = stats.topArtists[i]
                 RankRow(i + 1, name, "${ms / 60_000} min")
             }
-            item { Title("Top álbumes") }
+            item { Title(t("Top albums", "Top álbumes")) }
             items(stats.topAlbums.size) { i ->
                 val (album, ms) = stats.topAlbums[i]
                 RankRow(i + 1, album.title, "${album.artist} · ${ms / 60_000} min") {
@@ -131,15 +132,15 @@ fun StatsScreen(onBack: () -> Unit, onOpenWrapped: () -> Unit) {
             }
             if (stats.topGenres.isNotEmpty()) {
                 item {
-                    Title("Tus géneros")
+                    Title(t("Your genres", "Tus géneros"))
                     val max = stats.topGenres.first().second.coerceAtLeast(1)
                     stats.topGenres.forEach { (g, ms) -> GenreBar(g, ms.toFloat() / max, "${ms / 60_000} min") }
                 }
             }
             item {
-                Title("Descubrimientos")
+                Title(t("Discoveries", "Descubrimientos"))
                 Text(
-                    "${stats.discoveries.size} canciones que escuchaste por primera vez",
+                    t("${stats.discoveries.size} songs you heard for the first time", "${stats.discoveries.size} canciones que escuchaste por primera vez"),
                     color = scheme.onSurfaceVariant,
                 )
                 stats.discoveries.take(5).forEach {

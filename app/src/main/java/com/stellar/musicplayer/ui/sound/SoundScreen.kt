@@ -1,5 +1,6 @@
 package com.stellar.musicplayer.ui.sound
 
+import com.stellar.musicplayer.data.t
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -69,8 +70,8 @@ fun SoundScreen(vm: PlayerViewModel, onBack: () -> Unit, onOpenPlayer: () -> Uni
             .systemBarsPadding()
     ) {
         ScreenHeader(
-            title = "Sonido",
-            subtitle = "Ecualizador, transiciones y temporizador",
+            title = t("Sound", "Sonido"),
+            subtitle = t("Equalizer, transitions and timer", "Ecualizador, transiciones y temporizador"),
             backIcon = Icons.Rounded.KeyboardArrowUp,
             onBack = onBack,
         )
@@ -82,9 +83,9 @@ fun SoundScreen(vm: PlayerViewModel, onBack: () -> Unit, onOpenPlayer: () -> Uni
                 .padding(horizontal = 12.dp)
         ) {
             // ---------- Ecualizador ----------
-            Section("Ecualizador") {
+            Section(t("Equalizer", "Ecualizador")) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Activar ecualizador", modifier = Modifier.weight(1f))
+                    Text(t("Turn on equalizer", "Activar ecualizador"), modifier = Modifier.weight(1f))
                     Switch(
                         checked = settings.eqEnabled,
                         onCheckedChange = { on ->
@@ -99,7 +100,7 @@ fun SoundScreen(vm: PlayerViewModel, onBack: () -> Unit, onOpenPlayer: () -> Uni
                 val eq = info
                 if (eq == null) {
                     Text(
-                        "Este dispositivo no permite ecualizador sobre la sesión de audio. Reproduce una canción y vuelve a intentarlo.",
+                        t("This device doesn't allow an equalizer on the audio session. Play a song and try again.", "Este dispositivo no permite ecualizador sobre la sesión de audio. Reproduce una canción y vuelve a intentarlo."),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -133,7 +134,7 @@ fun SoundScreen(vm: PlayerViewModel, onBack: () -> Unit, onOpenPlayer: () -> Uni
                         }
                     }
                     Text(
-                        "★ = presets del fabricante   ♪ = tus presets",
+                        t("★ = manufacturer presets   ♪ = your presets", "★ = presets del fabricante   ♪ = tus presets"),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -162,7 +163,7 @@ fun SoundScreen(vm: PlayerViewModel, onBack: () -> Unit, onOpenPlayer: () -> Uni
                                             val bands = it.eqBands.toMutableList()
                                             while (bands.size < eq.centerHz.size) bands += 0
                                             bands[i] = (v / 50).roundToInt() * 50 // pasos de 0.5 dB
-                                            it.copy(eqBands = bands, eqPresetLabel = "Personalizado")
+                                            it.copy(eqBands = bands, eqPresetLabel = t("Custom", "Personalizado"))
                                         }
                                     },
                                 )
@@ -176,12 +177,12 @@ fun SoundScreen(vm: PlayerViewModel, onBack: () -> Unit, onOpenPlayer: () -> Uni
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                         TextButton(onClick = { savePresetDialog = true }, enabled = settings.eqEnabled) {
-                            Text("Guardar como preset")
+                            Text(t("Save as preset", "Guardar como preset"))
                         }
                     }
 
                     if (eq.bassSupported) {
-                        Text("Refuerzo de graves: ${settings.bassBoost / 10}%", style = MaterialTheme.typography.labelLarge)
+                        Text(t("Bass boost: ${settings.bassBoost / 10}%", "Refuerzo de graves: ${settings.bassBoost / 10}%"), style = MaterialTheme.typography.labelLarge)
                         Slider(
                             value = settings.bassBoost.toFloat(),
                             onValueChange = { v -> SettingsStore.update { it.copy(bassBoost = v.roundToInt()) } },
@@ -193,10 +194,10 @@ fun SoundScreen(vm: PlayerViewModel, onBack: () -> Unit, onOpenPlayer: () -> Uni
             }
 
             // ---------- Transiciones ----------
-            Section("Transición entre canciones") {
+            Section(t("Transition between songs", "Transición entre canciones")) {
                 val seconds = settings.crossfadeMs / 1000
                 Text(
-                    if (seconds == 0) "Gapless: sin pausas ni fundido" else "Fundido de $seconds s",
+                    if (seconds == 0) t("Gapless: no gaps or fade", "Gapless: sin pausas ni fundido") else t("$seconds s crossfade", "Fundido de $seconds s"),
                     fontWeight = FontWeight.Medium,
                 )
                 Slider(
@@ -206,15 +207,15 @@ fun SoundScreen(vm: PlayerViewModel, onBack: () -> Unit, onOpenPlayer: () -> Uni
                     steps = 11,
                 )
                 Text(
-                    "En 0 las canciones se encadenan sin silencio (ideal para álbumes en vivo o mezclas). " +
-                        "Con fundido, el volumen baja al final de cada canción y sube al inicio de la siguiente.",
+                    t("At 0, songs run together with no silence (great for live albums or mixes). ", "En 0 las canciones se encadenan sin silencio (ideal para álbumes en vivo o mezclas). ") +
+                        t("With crossfade, the volume fades out at the end of each song and fades in on the next.", "Con fundido, el volumen baja al final de cada canción y sube al inicio de la siguiente."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
 
             // ---------- Temporizador ----------
-            Section("Temporizador para dormir") {
+            Section(t("Sleep timer", "Temporizador para dormir")) {
                 val endAt by SleepTimer.endAt.collectAsState()
                 val minutes by SleepTimer.minutes.collectAsState()
                 var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -228,7 +229,7 @@ fun SoundScreen(vm: PlayerViewModel, onBack: () -> Unit, onOpenPlayer: () -> Uni
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    SelectableChip("Apagado", endAt == null) { SleepTimer.cancel() }
+                    SelectableChip(t("Off", "Apagado"), endAt == null) { SleepTimer.cancel() }
                     listOf(15, 30, 45, 60, 90, 120).forEach { m ->
                         SelectableChip("$m min", endAt != null && minutes == m) { SleepTimer.start(m) }
                     }
@@ -236,7 +237,7 @@ fun SoundScreen(vm: PlayerViewModel, onBack: () -> Unit, onOpenPlayer: () -> Uni
                 endAt?.let {
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "La música se pausará en ${formatDuration((it - now).coerceAtLeast(0))}",
+                        t("Music will pause in ${formatDuration((it - now).coerceAtLeast(0))}", "La música se pausará en ${formatDuration((it - now).coerceAtLeast(0))}"),
                         color = MaterialTheme.colorScheme.primary,
                     )
                 }
@@ -250,8 +251,8 @@ fun SoundScreen(vm: PlayerViewModel, onBack: () -> Unit, onOpenPlayer: () -> Uni
         var name by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { savePresetDialog = false },
-            title = { Text("Guardar preset") },
-            text = { OutlinedTextField(name, { name = it }, singleLine = true, label = { Text("Nombre") }) },
+            title = { Text(t("Save preset", "Guardar preset")) },
+            text = { OutlinedTextField(name, { name = it }, singleLine = true, label = { Text(t("Name", "Nombre")) }) },
             confirmButton = {
                 TextButton(enabled = name.isNotBlank(), onClick = {
                     val n = name.trim()
@@ -262,9 +263,9 @@ fun SoundScreen(vm: PlayerViewModel, onBack: () -> Unit, onOpenPlayer: () -> Uni
                         )
                     }
                     savePresetDialog = false
-                }) { Text("Guardar") }
+                }) { Text(t("Save", "Guardar")) }
             },
-            dismissButton = { TextButton(onClick = { savePresetDialog = false }) { Text("Cancelar") } },
+            dismissButton = { TextButton(onClick = { savePresetDialog = false }) { Text(t("Cancel", "Cancelar")) } },
         )
     }
 }

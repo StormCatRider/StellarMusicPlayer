@@ -1,5 +1,6 @@
 package com.stellar.musicplayer.ui.components
 
+import com.stellar.musicplayer.data.t
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -163,7 +164,7 @@ fun ScreenHeader(
             .padding(horizontal = 4.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(onClick = onBack) { Icon(backIcon, contentDescription = "Volver al reproductor") }
+        IconButton(onClick = onBack) { Icon(backIcon, contentDescription = t("Back to player", "Volver al reproductor")) }
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             if (subtitle != null) {
@@ -206,9 +207,9 @@ fun MiniPlayer(vm: PlayerViewModel, onOpen: () -> Unit) {
                     )
                 }
                 IconButton(onClick = vm::playPause) {
-                    Icon(if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, contentDescription = "Reproducir/pausar")
+                    Icon(if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, contentDescription = t("Play/pause", "Reproducir/pausar"))
                 }
-                IconButton(onClick = vm::next) { Icon(Icons.Rounded.SkipNext, contentDescription = "Siguiente") }
+                IconButton(onClick = vm::next) { Icon(Icons.Rounded.SkipNext, contentDescription = t("Next", "Siguiente")) }
             }
             val progress = if (state.durationMs > 0) state.positionMs.toFloat() / state.durationMs else 0f
             LinearProgressIndicator(
@@ -276,25 +277,25 @@ fun SongRow(
         }
         if (trailing != null) trailing()
         Box {
-            IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = "Opciones") }
+            IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = t("Options", "Opciones")) }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 DropdownMenuItem(
-                    text = { Text("Reproducir siguiente") },
+                    text = { Text(t("Play next", "Reproducir siguiente")) },
                     leadingIcon = { Icon(Icons.Rounded.SkipNext, null) },
                     onClick = { vm.playNext(listOf(song)); menu = false },
                 )
                 DropdownMenuItem(
-                    text = { Text("Añadir al final de la cola") },
+                    text = { Text(t("Add to end of queue", "Añadir al final de la cola")) },
                     leadingIcon = { Icon(Icons.AutoMirrored.Rounded.QueueMusic, null) },
                     onClick = { vm.addToQueue(listOf(song)); menu = false },
                 )
                 DropdownMenuItem(
-                    text = { Text("Añadir a playlist") },
+                    text = { Text(t("Add to playlist", "Añadir a playlist")) },
                     leadingIcon = { Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, null) },
                     onClick = { playlistDialog = true; menu = false },
                 )
                 DropdownMenuItem(
-                    text = { Text(if (fav) "Quitar de favoritos" else "Añadir a favoritos") },
+                    text = { Text(if (fav) t("Remove from favorites", "Quitar de favoritos") else t("Add to favorites", "Añadir a favoritos")) },
                     leadingIcon = { Icon(if (fav) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, null) },
                     onClick = { SettingsStore.toggleFavorite(song); menu = false },
                 )
@@ -315,12 +316,12 @@ fun PlayShuffleRow(onPlay: () -> Unit, onShuffle: () -> Unit, modifier: Modifier
         FilledTonalButton(onClick = onPlay, modifier = Modifier.weight(1f)) {
             Icon(Icons.Rounded.PlayArrow, null)
             Spacer(Modifier.width(6.dp))
-            Text("Reproducir")
+            Text(t("Play", "Reproducir"))
         }
         FilledTonalButton(onClick = onShuffle, modifier = Modifier.weight(1f)) {
             Icon(Icons.Rounded.Shuffle, null)
             Spacer(Modifier.width(6.dp))
-            Text("Aleatorio")
+            Text(t("Shuffle", "Aleatorio"))
         }
     }
 }
@@ -333,7 +334,7 @@ fun AddToPlaylistDialog(songs: List<Song>, onDismiss: () -> Unit) {
     var newName by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Añadir a playlist") },
+        title = { Text(t("Add to playlist", "Añadir a playlist")) },
         text = {
             Column {
                 LazyColumn(Modifier.height(220.dp)) {
@@ -354,7 +355,7 @@ fun AddToPlaylistDialog(songs: List<Song>, onDismiss: () -> Unit) {
                 OutlinedTextField(
                     value = newName,
                     onValueChange = { newName = it },
-                    label = { Text("Nueva playlist") },
+                    label = { Text(t("New playlist", "Nueva playlist")) },
                     singleLine = true,
                     trailingIcon = {
                         IconButton(
@@ -363,13 +364,13 @@ fun AddToPlaylistDialog(songs: List<Song>, onDismiss: () -> Unit) {
                                 PlaylistStore.addSongs(PlaylistStore.sanitize(newName), songs)
                                 onDismiss()
                             },
-                        ) { Icon(Icons.Rounded.Add, contentDescription = "Crear") }
+                        ) { Icon(Icons.Rounded.Add, contentDescription = t("Create", "Crear")) }
                     },
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Cerrar") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(t("Close", "Cerrar")) } },
     )
 }
 

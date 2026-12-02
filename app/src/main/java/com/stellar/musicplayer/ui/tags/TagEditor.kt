@@ -1,5 +1,6 @@
 package com.stellar.musicplayer.ui.tags
 
+import com.stellar.musicplayer.data.t
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -139,7 +140,7 @@ fun TagEditorDialog(song: Song, onDismiss: () -> Unit) {
     var artist by remember { mutableStateOf(song.artist) }
     var album by remember { mutableStateOf(song.album) }
     var albumArtist by remember { mutableStateOf(song.albumArtist) }
-    var genre by remember { mutableStateOf(if (song.genre == "Sin género") "" else song.genre) }
+    var genre by remember { mutableStateOf(if (song.genre == t("No genre", "Sin género")) "" else song.genre) }
     var year by remember { mutableStateOf(if (song.year > 0) song.year.toString() else "") }
     var track by remember { mutableStateOf(if (song.trackInDisc > 0) song.trackInDisc.toString() else "") }
     var newArt by remember { mutableStateOf<ByteArray?>(null) }
@@ -155,7 +156,7 @@ fun TagEditorDialog(song: Song, onDismiss: () -> Unit) {
 
     fun save() {
         if (!LyricsLoader.canReadFiles()) {
-            Toast.makeText(context, "Activa \"Acceso a todos los archivos\" para editar etiquetas", Toast.LENGTH_LONG).show()
+            Toast.makeText(context, t("Turn on \"All files access\" to edit tags", "Activa \"Acceso a todos los archivos\" para editar etiquetas"), Toast.LENGTH_LONG).show()
             if (Build.VERSION.SDK_INT >= 30) {
                 context.startActivity(
                     Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION)
@@ -174,13 +175,13 @@ fun TagEditorDialog(song: Song, onDismiss: () -> Unit) {
                 delay(1200) // dar tiempo a que Android vuelva a leer el archivo
                 ArtworkLoader.clear()
                 MusicRepository.scan()
-                Toast.makeText(context, "Etiquetas guardadas", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, t("Tags saved", "Etiquetas guardadas"), Toast.LENGTH_SHORT).show()
                 onDismiss()
             } else {
                 saving = false
                 Toast.makeText(
                     context,
-                    "No se pudo guardar: ${result.exceptionOrNull()?.message ?: "formato no compatible"}",
+                    t("Couldn't save: ", "No se pudo guardar: ") + (result.exceptionOrNull()?.message ?: t("unsupported format", "formato no compatible")),
                     Toast.LENGTH_LONG,
                 ).show()
             }
@@ -195,13 +196,13 @@ fun TagEditorDialog(song: Song, onDismiss: () -> Unit) {
                 .systemBarsPadding()
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(4.dp)) {
-                IconButton(onClick = onDismiss) { Icon(Icons.Rounded.Close, "Cerrar") }
+                IconButton(onClick = onDismiss) { Icon(Icons.Rounded.Close, t("Close", "Cerrar")) }
                 Text(
-                    "Editar etiquetas", style = MaterialTheme.typography.titleLarge,
+                    t("Edit tags", "Editar etiquetas"), style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f),
                 )
                 if (saving) CircularProgressIndicator(Modifier.size(24.dp).padding(end = 8.dp))
-                else TextButton(onClick = ::save) { Text("Guardar") }
+                else TextButton(onClick = ::save) { Text(t("Save", "Guardar")) }
             }
             Column(
                 Modifier
@@ -225,22 +226,22 @@ fun TagEditorDialog(song: Song, onDismiss: () -> Unit) {
                     Column(Modifier.padding(start = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = {
                             picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                        }) { Text("Cambiar portada") }
-                        TextButton(onClick = { removeArt = true; newArt = null }) { Text("Quitar portada") }
+                        }) { Text(t("Change cover", "Cambiar portada")) }
+                        TextButton(onClick = { removeArt = true; newArt = null }) { Text(t("Remove cover", "Quitar portada")) }
                     }
                 }
-                Field("Título", title) { title = it }
-                Field("Artista", artist) { artist = it }
-                Field("Álbum", album) { album = it }
-                Field("Artista del álbum", albumArtist) { albumArtist = it }
-                Field("Género", genre) { genre = it }
+                Field(t("Title", "Título"), title) { title = it }
+                Field(t("Artist", "Artista"), artist) { artist = it }
+                Field(t("Album", "Álbum"), album) { album = it }
+                Field(t("Album artist", "Artista del álbum"), albumArtist) { albumArtist = it }
+                Field(t("Genre", "Género"), genre) { genre = it }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Field("Año", year, number = true, modifier = Modifier.weight(1f)) { year = it }
-                    Field("Pista", track, number = true, modifier = Modifier.weight(1f)) { track = it }
+                    Field(t("Year", "Año"), year, number = true, modifier = Modifier.weight(1f)) { year = it }
+                    Field(t("Track", "Pista"), track, number = true, modifier = Modifier.weight(1f)) { track = it }
                 }
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "Los cambios se escriben dentro del archivo, así que también se verán en otros reproductores.",
+                    t("Changes are written inside the file, so other players will see them too.", "Los cambios se escriben dentro del archivo, así que también se verán en otros reproductores."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

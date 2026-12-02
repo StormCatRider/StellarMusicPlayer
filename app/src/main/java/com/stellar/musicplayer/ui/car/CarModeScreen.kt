@@ -1,5 +1,6 @@
 package com.stellar.musicplayer.ui.car
 
+import com.stellar.musicplayer.data.t
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -78,9 +79,9 @@ fun CarModeScreen(vm: PlayerViewModel, onExit: () -> Unit) {
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.DirectionsCar, null, tint = scheme.primary)
-                Text("  Modo coche", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text(t("  Car mode", "  Modo coche"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 FilledTonalIconButton(onClick = onExit, modifier = Modifier.size(56.dp)) {
-                    Icon(Icons.Rounded.Close, "Salir del modo coche", modifier = Modifier.size(32.dp))
+                    Icon(Icons.Rounded.Close, t("Exit car mode", "Salir del modo coche"), modifier = Modifier.size(32.dp))
                 }
             }
             Spacer(Modifier.height(12.dp))
@@ -95,7 +96,7 @@ fun CarModeScreen(vm: PlayerViewModel, onExit: () -> Unit) {
             )
             Spacer(Modifier.height(16.dp))
             Text(
-                song?.title ?: "Nada sonando", fontSize = 30.sp, fontWeight = FontWeight.Black,
+                song?.title ?: t("Nothing playing", "Nada sonando"), fontSize = 30.sp, fontWeight = FontWeight.Black,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
             )
             Text(
@@ -115,7 +116,7 @@ fun CarModeScreen(vm: PlayerViewModel, onExit: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 FilledTonalIconButton(onClick = vm::previous, modifier = Modifier.size(88.dp)) {
-                    Icon(Icons.Rounded.SkipPrevious, "Anterior", modifier = Modifier.size(56.dp))
+                    Icon(Icons.Rounded.SkipPrevious, t("Previous", "Anterior"), modifier = Modifier.size(56.dp))
                 }
                 FilledIconButton(
                     onClick = vm::playPause,
@@ -124,18 +125,18 @@ fun CarModeScreen(vm: PlayerViewModel, onExit: () -> Unit) {
                 ) {
                     Icon(
                         if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                        "Reproducir/pausar", modifier = Modifier.size(80.dp),
+                        t("Play/pause", "Reproducir/pausar"), modifier = Modifier.size(80.dp),
                     )
                 }
                 FilledTonalIconButton(onClick = vm::next, modifier = Modifier.size(88.dp)) {
-                    Icon(Icons.Rounded.SkipNext, "Siguiente", modifier = Modifier.size(56.dp))
+                    Icon(Icons.Rounded.SkipNext, t("Next", "Siguiente"), modifier = Modifier.size(56.dp))
                 }
             }
             Spacer(Modifier.height(20.dp))
             IconButton(
                 onClick = { vm.playSongs(MusicRepository.library.value.songs, shuffle = true) },
                 modifier = Modifier.size(64.dp),
-            ) { Icon(Icons.Rounded.Shuffle, "Todo aleatorio", modifier = Modifier.size(40.dp)) }
+            ) { Icon(Icons.Rounded.Shuffle, t("Shuffle all", "Todo aleatorio"), modifier = Modifier.size(40.dp)) }
             Spacer(Modifier.width(1.dp))
         }
     }

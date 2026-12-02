@@ -1,5 +1,6 @@
 package com.stellar.musicplayer.ui.player
 
+import com.stellar.musicplayer.data.t
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -178,31 +179,31 @@ fun PlayerScreen(
         ) {
             // Barra superior
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onClose) { Icon(Icons.Rounded.KeyboardArrowDown, "Cerrar", modifier = Modifier.size(32.dp)) }
+                IconButton(onClick = onClose) { Icon(Icons.Rounded.KeyboardArrowDown, t("Close", "Cerrar"), modifier = Modifier.size(32.dp)) }
                 Text(
-                    "Reproduciendo",
+                    t("Now playing", "Reproduciendo"),
                     style = MaterialTheme.typography.labelLarge,
                     color = scheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.weight(1f),
                 )
-                IconButton(onClick = { onNavigate(Pane.SOUND) }) { Icon(Icons.Rounded.Equalizer, "Sonido") }
-                IconButton(onClick = { onNavigate(Pane.QUEUE) }) { Icon(Icons.AutoMirrored.Rounded.QueueMusic, "Cola") }
+                IconButton(onClick = { onNavigate(Pane.SOUND) }) { Icon(Icons.Rounded.Equalizer, t("Sound", "Sonido")) }
+                IconButton(onClick = { onNavigate(Pane.QUEUE) }) { Icon(Icons.AutoMirrored.Rounded.QueueMusic, t("Queue", "Cola")) }
                 Box {
-                    IconButton(onClick = { menu = true }, enabled = song != null) { Icon(Icons.Rounded.MoreVert, "Más") }
+                    IconButton(onClick = { menu = true }, enabled = song != null) { Icon(Icons.Rounded.MoreVert, t("More", "Más")) }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         DropdownMenuItem(
-                            text = { Text("Agregar o editar letra") },
+                            text = { Text(t("Add or edit lyrics", "Agregar o editar letra")) },
                             leadingIcon = { Icon(Icons.Rounded.Lyrics, null) },
                             onClick = { menu = false; lyricsEditor = true },
                         )
                         DropdownMenuItem(
-                            text = { Text("Editar etiquetas y portada") },
+                            text = { Text(t("Edit tags and cover", "Editar etiquetas y portada")) },
                             leadingIcon = { Icon(Icons.Rounded.Edit, null) },
                             onClick = { menu = false; tagEditor = true },
                         )
                         DropdownMenuItem(
-                            text = { Text("Añadir a playlist") },
+                            text = { Text(t("Add to playlist", "Añadir a playlist")) },
                             leadingIcon = { Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, null) },
                             onClick = { menu = false; playlistDialog = true },
                         )
@@ -212,7 +213,7 @@ fun PlayerScreen(
 
             if (song == null) {
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Text("Nada sonando todavía", color = scheme.onSurfaceVariant)
+                    Text(t("Nothing playing yet", "Nada sonando todavía"), color = scheme.onSurfaceVariant)
                 }
                 return@Column
             }
@@ -291,30 +292,30 @@ fun PlayerScreen(
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 val resetCat = {
                     TasteStore.reset(song)
-                    Toast.makeText(context, "Preferencia normal", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, t("Normal preference", "Preferencia normal"), Toast.LENGTH_SHORT).show()
                 }
                 CatButton("😾", level = if (pref < 0) -pref else 0, never = pref <= TasteStore.NEVER, onLongClick = resetCat) {
                     val next = TasteStore.angry(song)
                     val msg = when {
-                        next <= TasteStore.NEVER -> "😾 al máximo: ya no saldrá en tus mixes"
-                        next < 0 -> "${TasteStore.label(next)} Saldrá menos en tus mixes"
-                        else -> "Preferencia normal"
+                        next <= TasteStore.NEVER -> t("😾 maxed out: it won't show up in your mixes anymore", "😾 al máximo: ya no saldrá en tus mixes")
+                        next < 0 -> t("${TasteStore.label(next)} It'll show up less in your mixes", "${TasteStore.label(next)} Saldrá menos en tus mixes")
+                        else -> t("Normal preference", "Preferencia normal")
                     }
                     Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                 }
                 IconButton(onClick = { SettingsStore.toggleFavorite(song) }) {
                     Icon(
                         if (fav) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                        contentDescription = "Favorito",
+                        contentDescription = t("Favorite", "Favorito"),
                         tint = if (fav) scheme.primary else scheme.onSurfaceVariant,
                     )
                 }
                 CatButton("😺", level = if (pref > 0) pref else 0, onLongClick = resetCat) {
                     val next = TasteStore.happy(song)
                     val msg = when {
-                        next >= TasteStore.MAX -> "😺×${TasteStore.MAX} Recomendación al máximo"
-                        next > 0 -> "${TasteStore.label(next)} Saldrá más seguido en tus mixes"
-                        else -> "Preferencia normal"
+                        next >= TasteStore.MAX -> t("😺×${TasteStore.MAX} Maximum recommendation", "😺×${TasteStore.MAX} Recomendación al máximo")
+                        next > 0 -> t("${TasteStore.label(next)} It'll show up more often in your mixes", "${TasteStore.label(next)} Saldrá más seguido en tus mixes")
+                        else -> t("Normal preference", "Preferencia normal")
                     }
                     Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                 }
@@ -325,7 +326,7 @@ fun PlayerScreen(
                     color = scheme.onSurfaceVariant,
                 )
                 IconButton(onClick = { showLyrics = !showLyrics }) {
-                    Icon(Icons.Rounded.Lyrics, "Letra", tint = if (showLyrics) scheme.primary else scheme.onSurfaceVariant)
+                    Icon(Icons.Rounded.Lyrics, t("Lyrics", "Letra"), tint = if (showLyrics) scheme.primary else scheme.onSurfaceVariant)
                 }
             }
 
@@ -339,10 +340,10 @@ fun PlayerScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = vm::toggleShuffle) {
-                    Icon(Icons.Rounded.Shuffle, "Aleatorio", tint = if (state.shuffle) scheme.primary else scheme.onSurfaceVariant)
+                    Icon(Icons.Rounded.Shuffle, t("Shuffle", "Aleatorio"), tint = if (state.shuffle) scheme.primary else scheme.onSurfaceVariant)
                 }
                 IconButton(onClick = vm::previous, modifier = Modifier.size(56.dp)) {
-                    Icon(Icons.Rounded.SkipPrevious, "Anterior", modifier = Modifier.size(38.dp))
+                    Icon(Icons.Rounded.SkipPrevious, t("Previous", "Anterior"), modifier = Modifier.size(38.dp))
                 }
                 FilledIconButton(
                     onClick = vm::playPause,
@@ -351,23 +352,23 @@ fun PlayerScreen(
                 ) {
                     Icon(
                         if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                        "Reproducir/pausar",
+                        t("Play/pause", "Reproducir/pausar"),
                         modifier = Modifier.size(42.dp),
                     )
                 }
                 IconButton(onClick = vm::next, modifier = Modifier.size(56.dp)) {
-                    Icon(Icons.Rounded.SkipNext, "Siguiente", modifier = Modifier.size(38.dp))
+                    Icon(Icons.Rounded.SkipNext, t("Next", "Siguiente"), modifier = Modifier.size(38.dp))
                 }
                 IconButton(onClick = vm::cycleRepeat) {
                     Icon(
                         if (state.repeatMode == Player.REPEAT_MODE_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
-                        "Repetir",
+                        t("Repeat", "Repetir"),
                         tint = if (state.repeatMode != Player.REPEAT_MODE_OFF) scheme.primary else scheme.onSurfaceVariant,
                     )
                 }
             }
             Text(
-                "↓ Inicio · ↑ Biblioteca · ← Cola · → Favoritos",
+                t("↓ Home · ↑ Library · ← Queue · → Favorites", "↓ Inicio · ↑ Biblioteca · ← Cola · → Favoritos"),
                 style = MaterialTheme.typography.labelSmall,
                 color = scheme.onSurfaceVariant.copy(alpha = 0.6f),
                 textAlign = TextAlign.Center,
@@ -463,7 +464,7 @@ private fun HifiRow() {
     val out by OutputInfo.state.collectAsState()
     Column(Modifier.fillMaxWidth()) {
         Text(
-            "Hi-Fi · Salida: ${out.label().ifEmpty { "esperando audio…" }}",
+            t("Hi-Fi · Output: ", "Hi-Fi · Salida: ") + out.label().ifEmpty { t("waiting for audio…", "esperando audio…") },
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.primary,
             maxLines = 1,
@@ -530,7 +531,7 @@ private fun LyricsView(song: Song, positionMs: Long, reloadKey: Int, onSeek: (Lo
     when {
         !canRead -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
-                "Para leer y guardar letras .lrc junto a tus canciones, Stellar necesita acceso a los archivos.",
+                t("To read and save .lrc lyrics next to your songs, Stellar needs file access.", "Para leer y guardar letras .lrc junto a tus canciones, Stellar necesita acceso a los archivos."),
                 textAlign = TextAlign.Center,
                 color = scheme.onSurfaceVariant,
             )
@@ -542,17 +543,17 @@ private fun LyricsView(song: Song, positionMs: Long, reloadKey: Int, onSeek: (Lo
                             .setData(Uri.parse("package:${context.packageName}"))
                     )
                 }
-            }) { Text("Permitir acceso") }
+            }) { Text(t("Allow access", "Permitir acceso")) }
         }
 
         lyrics == null -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
-                "Esta canción no tiene letra.",
+                t("This song has no lyrics.", "Esta canción no tiene letra."),
                 textAlign = TextAlign.Center,
                 color = scheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(12.dp))
-            OutlinedButton(onClick = onAdd) { Text("Agregar letra") }
+            OutlinedButton(onClick = onAdd) { Text(t("Add lyrics", "Agregar letra")) }
         }
 
         else -> {
@@ -585,7 +586,7 @@ private fun LyricsView(song: Song, positionMs: Long, reloadKey: Int, onSeek: (Lo
                     )
                 }
                 item {
-                    OutlinedButton(onClick = onAdd, modifier = Modifier.padding(top = 16.dp)) { Text("Editar letra") }
+                    OutlinedButton(onClick = onAdd, modifier = Modifier.padding(top = 16.dp)) { Text(t("Edit lyrics", "Editar letra")) }
                 }
             }
         }

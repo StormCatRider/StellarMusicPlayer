@@ -1,5 +1,6 @@
 package com.stellar.musicplayer.playback
 
+import com.stellar.musicplayer.data.t
 import android.media.audiofx.BassBoost
 import android.media.audiofx.Equalizer
 import android.media.audiofx.LoudnessEnhancer
@@ -43,14 +44,14 @@ object AudioEffects {
 
     /** Curvas propias (dB según frecuencia), funcionan con cualquier número de bandas. */
     val stellarCurves: List<Pair<String, (Int) -> Double>> = listOf(
-        "Plano" to { _: Int -> 0.0 },
-        "Graves" to { hz: Int -> when { hz <= 80 -> 6.0; hz <= 250 -> 4.0; hz <= 500 -> 1.5; else -> 0.0 } },
-        "Voz" to { hz: Int -> when { hz <= 150 -> -2.0; hz in 500..4000 -> 3.0; hz > 6000 -> 1.0; else -> 0.0 } },
-        "Brillante" to { hz: Int -> when { hz >= 6000 -> 4.0; hz >= 2000 -> 2.0; else -> 0.0 } },
+        t("Flat", "Plano") to { _: Int -> 0.0 },
+        t("Bass", "Graves") to { hz: Int -> when { hz <= 80 -> 6.0; hz <= 250 -> 4.0; hz <= 500 -> 1.5; else -> 0.0 } },
+        t("Vocal", "Voz") to { hz: Int -> when { hz <= 150 -> -2.0; hz in 500..4000 -> 3.0; hz > 6000 -> 1.0; else -> 0.0 } },
+        t("Bright", "Brillante") to { hz: Int -> when { hz >= 6000 -> 4.0; hz >= 2000 -> 2.0; else -> 0.0 } },
         "Rock" to { hz: Int -> when { hz <= 150 -> 4.0; hz in 400..1500 -> -1.0; hz >= 4000 -> 3.0; else -> 1.0 } },
-        "Electrónica" to { hz: Int -> when { hz <= 100 -> 5.0; hz in 800..2000 -> -1.0; hz >= 8000 -> 3.0; else -> 1.0 } },
-        "Clásica" to { hz: Int -> when { hz <= 150 -> 2.0; hz >= 6000 -> 2.5; else -> 0.0 } },
-        "Acústica" to { hz: Int -> when { hz <= 150 -> 1.5; hz in 1000..5000 -> 2.0; else -> 0.5 } },
+        t("Electronic", "Electrónica") to { hz: Int -> when { hz <= 100 -> 5.0; hz in 800..2000 -> -1.0; hz >= 8000 -> 3.0; else -> 1.0 } },
+        t("Classical", "Clásica") to { hz: Int -> when { hz <= 150 -> 2.0; hz >= 6000 -> 2.5; else -> 0.0 } },
+        t("Acoustic", "Acústica") to { hz: Int -> when { hz <= 150 -> 1.5; hz in 1000..5000 -> 2.0; else -> 0.5 } },
     )
 
     fun attach(audioSessionId: Int) {

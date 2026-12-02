@@ -33,6 +33,7 @@ import androidx.compose.ui.window.Dialog
 import com.stellar.musicplayer.R
 import com.stellar.musicplayer.data.SettingsStore
 import com.stellar.musicplayer.data.StatsDb
+import com.stellar.musicplayer.data.t
 import com.stellar.musicplayer.ui.settings.KOFI_URL
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -94,32 +95,36 @@ fun DonationPrompt() {
                     modifier = Modifier.size(96.dp).clip(RoundedCornerShape(22.dp)),
                 )
                 Text(
-                    "¡Ya van ${"%,d".format(milestone)} minutos de música!",
+                    t("${"%,d".format(milestone)} minutes of music!", "¡Ya van ${"%,d".format(milestone)} minutos de música!"),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.padding(top = 14.dp),
                 )
                 Text(
-                    "Eso es más de ${milestone / 60} horas juntos",
+                    t("That's more than ${milestone / 60} hours together", "Eso es más de ${milestone / 60} horas juntos"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.padding(top = 2.dp),
                 )
                 Text(
-                    "Gracias por dejar que Stellar te acompañe. Es gratis, sin anuncios y 100 % offline. " +
-                        "Si la estás disfrutando, considera invitarme un café en Ko-fi: me ayuda a seguir mejorándola.",
+                    t(
+                        "Thanks for letting Stellar keep you company. It's free, ad-free and 100% offline. " +
+                            "If you're enjoying it, consider buying me a coffee on Ko-fi — it helps me keep improving it.",
+                        "Gracias por dejar que Stellar te acompañe. Es gratis, sin anuncios y 100 % offline. " +
+                            "Si la estás disfrutando, considera invitarme un café en Ko-fi: me ayuda a seguir mejorándola.",
+                    ),
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(top = 14.dp),
                 )
                 Button(onClick = { close(true) }, modifier = Modifier.fillMaxWidth().padding(top = 16.dp)) {
-                    Text("Apoyar en Ko-fi")
+                    Text(t("Support on Ko-fi", "Apoyar en Ko-fi"))
                 }
-                TextButton(onClick = { close(false) }, modifier = Modifier.fillMaxWidth()) { Text("Ahora no") }
+                TextButton(onClick = { close(false) }, modifier = Modifier.fillMaxWidth()) { Text(t("Not now", "Ahora no")) }
                 if (last) {
                     Text(
-                        "Este aviso ya no volverá a aparecer",
+                        t("This message won't appear again", "Este aviso ya no volverá a aparecer"),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

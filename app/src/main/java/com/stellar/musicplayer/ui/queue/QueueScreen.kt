@@ -1,5 +1,6 @@
 package com.stellar.musicplayer.ui.queue
 
+import com.stellar.musicplayer.data.t
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -92,22 +93,22 @@ fun QueueScreen(vm: PlayerViewModel, onBack: () -> Unit, onOpenPlayer: () -> Uni
             .systemBarsPadding()
     ) {
         ScreenHeader(
-            title = "Cola de reproducción",
-            subtitle = "${state.queueSize} canciones" + if (state.shuffle) " · en orden aleatorio" else "",
+            title = t("Play queue", "Cola de reproducción"),
+            subtitle = t("${state.queueSize} songs", "${state.queueSize} canciones") + if (state.shuffle) t(" · shuffled", " · en orden aleatorio") else "",
             backIcon = Icons.AutoMirrored.Rounded.ArrowBack,
             onBack = onBack,
             actions = {
                 IconButton(onClick = { saveDialog = true }, enabled = state.queue.isNotEmpty()) {
-                    Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, "Guardar como playlist (.m3u)")
+                    Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, t("Save as playlist (.m3u)", "Guardar como playlist (.m3u)"))
                 }
                 IconButton(onClick = vm::clearQueue, enabled = state.queue.isNotEmpty()) {
-                    Icon(Icons.Rounded.ClearAll, "Vaciar cola")
+                    Icon(Icons.Rounded.ClearAll, t("Clear queue", "Vaciar cola"))
                 }
             },
         )
         Box(Modifier.weight(1f)) {
             if (items.isEmpty()) {
-                EmptyMessage("La cola está vacía", Modifier.fillMaxSize())
+                EmptyMessage(t("The queue is empty", "La cola está vacía"), Modifier.fillMaxSize())
             } else {
                 LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
                     itemsIndexed(items, key = { _, e -> keyOf(e) }) { pos, entry ->
@@ -137,8 +138,8 @@ fun QueueScreen(vm: PlayerViewModel, onBack: () -> Unit, onOpenPlayer: () -> Uni
                                     )
                                 },
                                 note = when {
-                                    current -> "Sonando ahora"
-                                    pos == state.queuePosition + 1 -> "A continuación"
+                                    current -> t("Now playing", "Sonando ahora")
+                                    pos == state.queuePosition + 1 -> t("Up next", "A continuación")
                                     else -> null
                                 },
                                 trailing = {
@@ -148,17 +149,17 @@ fun QueueScreen(vm: PlayerViewModel, onBack: () -> Unit, onOpenPlayer: () -> Uni
                                             scope.launch {
                                                 snackbar.currentSnackbarData?.dismiss()
                                                 val r = snackbar.showSnackbar(
-                                                    "Quitada: ${entry.song.title}",
-                                                    actionLabel = if (removed != null) "Deshacer" else null,
+                                                    t("Removed: ${entry.song.title}", "Quitada: ${entry.song.title}"),
+                                                    actionLabel = if (removed != null) t("Undo", "Deshacer") else null,
                                                 )
                                                 if (r == SnackbarResult.ActionPerformed && removed != null) vm.undoRemove(removed)
                                             }
                                         }) {
-                                            Icon(Icons.Rounded.Close, "Quitar")
+                                            Icon(Icons.Rounded.Close, t("Remove", "Quitar"))
                                         }
                                         Icon(
                                             Icons.Rounded.DragHandle,
-                                            contentDescription = "Arrastrar para reordenar",
+                                            contentDescription = t("Drag to reorder", "Arrastrar para reordenar"),
                                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                             modifier = Modifier
                                                 .padding(end = 4.dp)
