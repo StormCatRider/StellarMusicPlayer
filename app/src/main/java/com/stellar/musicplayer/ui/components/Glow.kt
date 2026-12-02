@@ -294,6 +294,8 @@ fun toneWeights(pulse: AudioPulse, contrast: Float = 0f): FloatArray {
 
 fun glowColor(
     mode: String, pulse: AudioPulse, cover: Color, theme: Color, level: String = "sober", contrast: Float = 0f,
+    /** Giro máximo del matiz en grados (vivo/neón). null = el de siempre según la intensidad. */
+    spanDeg: Float? = null,
 ): Color = when (mode) {
     "cover", "adaptive" -> cover
     "theme" -> theme
@@ -315,7 +317,7 @@ fun glowColor(
         val hsl = FloatArray(3)
         ColorUtils.colorToHSL(cover.toArgb(), hsl)
         // Con más contraste, los tonos se alejan más del color de la portada (hasta ~2×)
-        val span = (if (level == "neon") 55f else 40f) * (1f + contrast.coerceIn(0f, 1f))
+        val span = spanDeg ?: ((if (level == "neon") 55f else 40f) * (1f + contrast.coerceIn(0f, 1f)))
         val hues = floatArrayOf(rotateToward(hsl[0], WarmHue, span), hsl[0], rotateToward(hsl[0], CoolHue, span))
         val ws = toneWeights(pulse, contrast)
         var x = 0f; var y = 0f
@@ -477,7 +479,10 @@ fun Modifier.musicBackground(
                     light, settings.adaptiveFills, pulse.race, adaptiveInten, pulse.low, pulse.time,
                     settings.adaptiveSpeed, bg, isDark, level,
                     tones = if (settings.adaptiveTones) {
-                        ToneFx(settings.adaptiveTonesMode, settings.adaptiveTonesMix, pulse, level, primary)
+                        ToneFx(
+                            settings.adaptiveTonesMode, settings.adaptiveTonesMix, pulse, level, primary,
+                            vivid = settings.adaptiveTonesVivid, span = settings.adaptiveTonesSpan, isDark = isDark,
+                        )
                     } else null,
                 )
             } else if (animated && settings.glowFill) {

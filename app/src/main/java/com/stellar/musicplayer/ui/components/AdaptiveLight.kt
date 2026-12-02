@@ -282,7 +282,7 @@ internal fun DrawScope.drawAdaptiveFill(
                 colorFilter = tones?.imageFilter(light),
                 filterQuality = androidx.compose.ui.graphics.FilterQuality.Low, // bilineal = difuminado suave
             )
-            tones?.imageOverlay(light)?.let { drawRect(it, alpha = alpha * tones.mix * 0.55f) }
+            tones?.imageOverlay(light)?.let { drawRect(it, alpha = alpha * (0.1f + 0.75f * tones.span)) }
         }
     }
     if ("blobs" in fills) {
@@ -449,34 +449,76 @@ fun rememberCharging(): Boolean {
  *   y abajo con graves (como una luz que sigue la música).
  * - "mix": cada color de la portada se mezcla con el color de los tonos (graves cálido, agudos frío).
  * - "hue": los tonos giran el matiz de los colores de la portada (más cálidos con graves, más fríos con agudos).
- * [mix] = fuerza (0..1). También sube el contraste: con más fuerza cuenta qué banda va por encima
- * de su promedio en la canción, así el cambio se nota aunque la música sea pareja.
+ * [mix] = qué tanto sigue a la música (contraste): con más, cuenta qué banda va por encima de su
+ *   promedio en la canción, así el cambio se nota aunque la música sea pareja.
+ * [span] = cuánto gira el matiz ("hue": de 15° a 120°) o cuánto se mezcla el color de los tonos ("mix").
+ * [vivid] = qué tan vivo sale el color: 0 apagado, 0.5 normal, 1 muy vivo. Se limita la luminancia
+ *   para que el texto se siga leyendo.
  */
-internal class ToneFx(val mode: String, val mix: Float, val pulse: AudioPulse, val level: String, val theme: Color) {
+internal class ToneFx(
+    val mode: String, val mix: Float, val pulse: AudioPulse, val level: String, val theme: Color,
+    val vivid: Float = 0.5f, val span: Float = 0.5f, val isDark: Boolean = true,
+) {
+    private val spanDeg get() = 15f + 105f * span.coerceIn(0f, 1f)
+
     fun color(c: Color): Color = when (mode) {
-        "mix" -> lerp(c, glowColor("tones", pulse, c, theme, "sober", contrast = mix), (0.25f + 0.75f * mix))
-        "hue" -> lerp(c, glowColor("tones", pulse, c, theme, if (level == "neon") "neon" else "vivid", contrast = mix), (0.4f + 0.6f * mix))
+        "mix" -> vividize(lerp(c, glowColor("tones", pulse, c, theme, "sober", contrast = mix), 0.1f + 0.85f * span), c)
+        "hue" -> vividize(
+            glowColor("tones", pulse, c, theme, if (level == "neon") "neon" else "vivid", contrast = mix, spanDeg = spanDeg), c,
+        )
         else -> c
+    }
+
+    /** Aplica "Qué tan vivo" a [c], sin pasar mucho del brillo de [ref] (para que el texto se lea). */
+    private fun vividize(c: Color, ref: Color): Color {
+        val v = vivid.coerceIn(0f, 1f)
+        if (abs(v - 0.5f) < 0.01f) return c
+        val hsl = FloatArray(3); ColorUtils.colorToHSL(c.toArgb(), hsl)
+        if (v < 0.5f) {
+            hsl[1] *= 0.15f + 1.7f * v // 0 → casi gris, 0.5 → igual
+        } else {
+            // Los grises no se avivan (no inventan color)
+            val k = (v - 0.5f) * 2f * ((hsl[1] - 0.04f) / 0.10f).coerceIn(0f, 1f)
+            hsl[1] += (1f - hsl[1]) * 0.85f * k
+            hsl[2] += (0.5f - hsl[2]).coerceAtLeast(0f) * 0.35f * k
+        }
+        val out = ColorUtils.HSLToColor(hsl)
+        val refL = ColorUtils.calculateLuminance(ref.toArgb())
+        return Color(
+            if (isDark) CoverColor.capLuminance(out, maxOf(refL * (1.0 + 0.6 * v), 0.02))
+            else CoverColor.floorLuminance(out, refL * 0.85)
+        )
+    }
+
+    /** Saturación de la portada difuminada según "Qué tan vivo" (1 = igual). */
+    private fun saturationFactor(): Float {
+        val v = vivid.coerceIn(0f, 1f)
+        return if (v < 0.5f) 0.15f + 1.7f * v else 1f + 1.6f * (v - 0.5f)
     }
 
     /** Portada difuminada (imagen): el giro de matiz se hace con una matriz de color. */
     fun imageFilter(light: AdaptiveLight): ColorFilter? {
-        if (mode != "hue") return null
+        if (mode != "hue" && mode != "mix") return null
+        val sat = saturationFactor()
+        val satMatrix = ColorMatrix().apply { setToSaturation(sat) }
+        if (mode == "mix") return if (abs(sat - 1f) < 0.01f) null else ColorFilter.colorMatrix(satMatrix)
         val avg = light.average() ?: return null
-        val target = color(avg)
+        val target = glowColor("tones", pulse, avg, theme, if (level == "neon") "neon" else "vivid", contrast = mix, spanDeg = spanDeg)
         val h0 = FloatArray(3).also { ColorUtils.colorToHSL(avg.toArgb(), it) }[0]
         val h1 = FloatArray(3).also { ColorUtils.colorToHSL(target.toArgb(), it) }[0]
         var d = h1 - h0
         if (d > 180f) d -= 360f
         if (d < -180f) d += 360f
-        return ColorFilter.colorMatrix(hueRotation(d))
+        val m = hueRotation(d)
+        m.timesAssign(satMatrix)
+        return ColorFilter.colorMatrix(m)
     }
 
     /** Portada difuminada (imagen) en modo mezcla: capa del color de los tonos encima. */
     fun imageOverlay(light: AdaptiveLight): Color? {
         if (mode != "mix") return null
         val avg = light.average() ?: return null
-        return glowColor("tones", pulse, avg, theme, "sober", contrast = mix)
+        return vividize(glowColor("tones", pulse, avg, theme, "sober", contrast = mix), avg)
     }
 }
 

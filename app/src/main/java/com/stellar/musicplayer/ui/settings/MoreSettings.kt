@@ -548,16 +548,53 @@ private fun AdaptiveTonesSettings() {
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-    Text("Fuerza de los tonos: ${(s.adaptiveTonesMix * 100).roundToInt()}%", style = MaterialTheme.typography.labelLarge)
+    Text("Qué tanto sigue a la música: ${(s.adaptiveTonesMix * 100).roundToInt()}%", style = MaterialTheme.typography.labelLarge)
     Slider(
         value = s.adaptiveTonesMix,
         onValueChange = { v -> SettingsStore.update { it.copy(adaptiveTonesMix = v) } },
         valueRange = 0.1f..1f,
     )
     Text(
-        "Más alto: el color cambia más y sigue a la banda que destaca en ese momento, " +
-            "aunque la canción sea pareja. Con \"Pulso suave en golpes\" el color cambia al ritmo.",
+        "Más alto: el color sigue a la banda que destaca en ese momento, aunque la canción sea pareja. " +
+            "Con \"Pulso suave en golpes\" el color cambia al ritmo.",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
+    if (s.adaptiveTonesMode == "hue" || s.adaptiveTonesMode == "mix") {
+        Text(
+            "Qué tan vivo: ${(s.adaptiveTonesVivid * 100).roundToInt()}%",
+            style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier.padding(top = 8.dp),
+        )
+        Slider(
+            value = s.adaptiveTonesVivid,
+            onValueChange = { v -> SettingsStore.update { it.copy(adaptiveTonesVivid = v) } },
+            valueRange = 0f..1f,
+        )
+        Text(
+            "0 % casi gris · 50 % normal · 100 % muy vivo. El brillo se limita para que el texto se lea.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        val spanLabel = if (s.adaptiveTonesMode == "hue") "Cuánto gira" else "Cuánto se mezcla"
+        Text(
+            "$spanLabel: ${(s.adaptiveTonesSpan * 100).roundToInt()}%",
+            style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier.padding(top = 8.dp),
+        )
+        Slider(
+            value = s.adaptiveTonesSpan,
+            onValueChange = { v -> SettingsStore.update { it.copy(adaptiveTonesSpan = v) } },
+            valueRange = 0f..1f,
+        )
+        Text(
+            if (s.adaptiveTonesMode == "hue") {
+                "Poco: un toque más cálido o más frío. Mucho: colores muy distintos a la portada."
+            } else {
+                "Poco: un velo naranja/azul. Mucho: el color de los tonos cubre casi toda la portada."
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
 }
