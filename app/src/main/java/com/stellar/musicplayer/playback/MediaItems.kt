@@ -1,5 +1,6 @@
 package com.stellar.musicplayer.playback
 
+import android.os.Bundle
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import com.stellar.musicplayer.data.Song
@@ -22,6 +23,8 @@ fun Song.toMediaItem(mediaId: String = id.toString()): MediaItem =
                 .setIsBrowsable(false)
                 .setIsPlayable(true)
                 .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
+                // Para que la notificación encuentre la portada (o ponga el gato) si el archivo no trae
+                .setExtras(Bundle().apply { putLong(StellarBitmapLoader.EXTRA_SONG_ID, id) })
                 .build()
         )
         .build()
