@@ -1,5 +1,6 @@
 package com.stellar.musicplayer.ui.search
 
+import com.stellar.musicplayer.data.t
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -91,15 +92,15 @@ fun SearchScreen(vm: PlayerViewModel, onBack: () -> Unit, onOpenPlayer: () -> Un
             .systemBarsPadding()
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(4.dp)) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Volver") }
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, t("Back", "Volver")) }
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
-                placeholder = { Text("Canción, artista o álbum") },
+                placeholder = { Text(t("Song, artist or album", "Canción, artista o álbum")) },
                 leadingIcon = { Icon(Icons.Rounded.Search, null) },
                 trailingIcon = {
                     if (query.isNotEmpty()) {
-                        IconButton(onClick = { query = "" }) { Icon(Icons.Rounded.Close, "Borrar") }
+                        IconButton(onClick = { query = "" }) { Icon(Icons.Rounded.Close, t("Clear", "Borrar")) }
                     }
                 },
                 singleLine = true,
@@ -113,13 +114,13 @@ fun SearchScreen(vm: PlayerViewModel, onBack: () -> Unit, onOpenPlayer: () -> Un
 
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 12.dp)) {
             when {
-                words.isEmpty() -> item { EmptyMessage("Escribe para buscar en tus ${lib.songs.size} canciones") }
+                words.isEmpty() -> item { EmptyMessage(t("Type to search your ${lib.songs.size} songs", "Escribe para buscar en tus ${lib.songs.size} canciones")) }
                 songs.isEmpty() && albums.isEmpty() && artists.isEmpty() ->
-                    item { EmptyMessage("No encontré nada con \"$query\"") }
+                    item { EmptyMessage(t("Nothing found for \"$query\"", "No encontré nada con \"$query\"")) }
             }
 
             if (artists.isNotEmpty()) {
-                item { Section("Artistas") }
+                item { Section(t("Artists", "Artistas")) }
                 item {
                     LazyRow(
                         contentPadding = PaddingValues(horizontal = 12.dp),
@@ -130,7 +131,7 @@ fun SearchScreen(vm: PlayerViewModel, onBack: () -> Unit, onOpenPlayer: () -> Un
                 }
             }
             if (albums.isNotEmpty()) {
-                item { Section("Álbumes") }
+                item { Section(t("Albums", "Álbumes")) }
                 item {
                     LazyRow(
                         contentPadding = PaddingValues(horizontal = 12.dp),
@@ -141,7 +142,7 @@ fun SearchScreen(vm: PlayerViewModel, onBack: () -> Unit, onOpenPlayer: () -> Un
                 }
             }
             if (songs.isNotEmpty()) {
-                item { Section("Canciones (${songs.size})") }
+                item { Section(t("Songs (${songs.size})", "Canciones (${songs.size})")) }
                 itemsIndexed(songs, key = { _, s -> s.id }) { i, s ->
                     SongRow(s, vm, isCurrent = s.id == player.song?.id, onClick = { vm.playSongs(songs, i); onOpenPlayer() })
                 }

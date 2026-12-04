@@ -1,5 +1,6 @@
 package com.stellar.musicplayer.ui
 
+import com.stellar.musicplayer.data.t
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -144,6 +145,8 @@ fun StellarRoot(vm: PlayerViewModel, carRequested: Boolean, onCarRequestHandled:
     )
     val adaptiveLight = rememberAdaptiveLight(playerState.song)
     val openPlayer = { returnToPlayer = false; showPlayer = true }
+
+    DonationPrompt()
 
     CompositionLocalProvider(LocalAudioPulse provides pulse, LocalAdaptiveLight provides adaptiveLight) {
         Box(
@@ -294,11 +297,11 @@ private fun Welcome(onGrant: () -> Unit) {
         Text("Stellar Music Player", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(8.dp))
         Text(
-            "Tu música, sin internet. Para empezar, permite que Stellar lea los audios de tu teléfono.",
+            t("Your music, no internet needed. To get started, let Stellar read the audio files on your phone.", "Tu música, sin internet. Para empezar, permite que Stellar lea los audios de tu teléfono."),
             textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(24.dp))
-        Button(onClick = onGrant) { Text("Permitir acceso a la música") }
+        Button(onClick = onGrant) { Text(t("Allow access to music", "Permitir acceso a la música")) }
     }
 }

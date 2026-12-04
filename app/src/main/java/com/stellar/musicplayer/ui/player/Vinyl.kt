@@ -1,5 +1,6 @@
 package com.stellar.musicplayer.ui.player
 
+import com.stellar.musicplayer.data.t
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -168,7 +169,7 @@ fun VinylDisc(song: Song?, isPlaying: Boolean, tint: Color?, modifier: Modifier 
         ) {
             Image(
                 painterResource(R.drawable.stellar_sleeping_cat),
-                contentDescription = "Gatito dormido",
+                contentDescription = t("Sleeping kitty", "Gatito dormido"),
                 modifier = Modifier.fillMaxWidth(0.62f),
             )
         }

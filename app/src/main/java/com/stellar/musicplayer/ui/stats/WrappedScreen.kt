@@ -1,5 +1,6 @@
 package com.stellar.musicplayer.ui.stats
 
+import com.stellar.musicplayer.data.t
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
@@ -120,7 +121,7 @@ fun WrappedScreen(onClose: () -> Unit) {
             .background(Brush.verticalGradient(gradients[pager.currentPage % gradients.size]))
     ) {
         if (s == null) {
-            Text("Preparando tu Wrapped…", color = Color.White, modifier = Modifier.align(Alignment.Center))
+            Text(t("Getting your Wrapped ready…", "Preparando tu Wrapped…"), color = Color.White, modifier = Modifier.align(Alignment.Center))
         } else {
             HorizontalPager(
                 state = pager,
@@ -172,7 +173,7 @@ fun WrappedScreen(onClose: () -> Unit) {
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, "Cerrar", tint = Color.White) }
+                IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, t("Close", "Cerrar"), tint = Color.White) }
             }
         }
     }
@@ -194,10 +195,10 @@ private fun IntroPage(year: Int) {
             modifier = Modifier.fillMaxWidth(0.7f).aspectRatio(1f).clip(RoundedCornerShape(28.dp)),
         )
         Spacer(Modifier.height(24.dp))
-        White("Tu $year", 40, FontWeight.Black)
-        White("en Stellar", 24)
+        White(t("Your $year", "Tu $year"), 40, FontWeight.Black)
+        White(t("on Stellar", "en Stellar"), 24)
         Spacer(Modifier.height(12.dp))
-        White("Toca a la derecha para seguir", 14, alpha = 0.7f)
+        White(t("Tap on the right to continue", "Toca a la derecha para seguir"), 14, alpha = 0.7f)
     }
 }
 
@@ -206,11 +207,11 @@ private fun MinutesPage(s: StatsSummary) {
     val anim = remember { Animatable(0f) }
     LaunchedEffect(Unit) { anim.animateTo(s.minutes.toFloat(), tween(2200)) }
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        White("Este año escuchaste", 22)
+        White(t("This year you listened to", "Este año escuchaste"), 22)
         White("${anim.value.toLong()}", 72, FontWeight.Black)
-        White("minutos de música", 22)
+        White(t("minutes of music", "minutos de música"), 22)
         Spacer(Modifier.height(16.dp))
-        White("Eso es ${s.minutes / 60} horas, en ${s.activeDays} días distintos", 16, alpha = 0.8f)
+        White(t("That's ${s.minutes / 60} hours, across ${s.activeDays} different days", "Eso es ${s.minutes / 60} horas, en ${s.activeDays} días distintos"), 16, alpha = 0.8f)
     }
 }
 
@@ -219,19 +220,19 @@ private fun TopArtistPage(s: StatsSummary) {
     val artist = s.topArtists.firstOrNull()
     val song = s.topSongs.firstOrNull { it.first.artist == artist?.first }?.first ?: s.topSongs.firstOrNull()?.first
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        White("Tu artista del año", 22)
+        White(t("Your artist of the year", "Tu artista del año"), 22)
         Spacer(Modifier.height(16.dp))
         Artwork(song, Modifier.size(220.dp), sizePx = 512, corner = 110.dp)
         Spacer(Modifier.height(16.dp))
         White(artist?.first ?: "—", 36, FontWeight.Black)
-        artist?.let { White("${it.second / 60_000} minutos juntos", 18, alpha = 0.85f) }
+        artist?.let { White(t("${it.second / 60_000} minutes together", "${it.second / 60_000} minutos juntos"), 18, alpha = 0.85f) }
     }
 }
 
 @Composable
 private fun TopSongsPage(s: StatsSummary) {
     Column(Modifier.fillMaxWidth()) {
-        White("Tus canciones top", 28, FontWeight.Black)
+        White(t("Your top songs", "Tus canciones top"), 28, FontWeight.Black)
         Spacer(Modifier.height(20.dp))
         s.topSongs.take(5).forEachIndexed { i, (song, n) ->
             Row(Modifier.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -239,7 +240,7 @@ private fun TopSongsPage(s: StatsSummary) {
                 Artwork(song, Modifier.size(56.dp), sizePx = 192, corner = 8.dp)
                 Column(Modifier.padding(start = 12.dp)) {
                     Text(song.title, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("${song.artist} · $n veces", color = Color.White.copy(alpha = 0.75f), maxLines = 1)
+                    Text(t("${song.artist} · $n plays", "${song.artist} · $n veces"), color = Color.White.copy(alpha = 0.75f), maxLines = 1)
                 }
             }
         }
@@ -249,13 +250,13 @@ private fun TopSongsPage(s: StatsSummary) {
 @Composable
 private fun GenresPage(s: StatsSummary) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        White("Tu género número uno", 22)
+        White(t("Your number one genre", "Tu género número uno"), 22)
         Spacer(Modifier.height(12.dp))
-        White(s.topGenres.firstOrNull()?.first ?: "Un poco de todo", 44, FontWeight.Black)
+        White(s.topGenres.firstOrNull()?.first ?: t("A bit of everything", "Un poco de todo"), 44, FontWeight.Black)
         Spacer(Modifier.height(20.dp))
         s.topGenres.drop(1).take(4).forEach { (g, _) -> White(g, 20, alpha = 0.85f) }
         Spacer(Modifier.height(20.dp))
-        White("Y descubriste ${s.discoveries.size} canciones nuevas", 18, FontWeight.Bold)
+        White(t("And you discovered ${s.discoveries.size} new songs", "Y descubriste ${s.discoveries.size} canciones nuevas"), 18, FontWeight.Bold)
     }
 }
 
@@ -263,15 +264,15 @@ private fun GenresPage(s: StatsSummary) {
 private fun PersonalityPage(s: StatsSummary) {
     val (name, desc) = StatsCalculator.catPersonality(s.favoriteHour)
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        White("Tu personalidad musical", 22)
+        White(t("Your music personality", "Tu personalidad musical"), 22)
         Spacer(Modifier.height(16.dp))
         Image(painterResource(themedLogo()), null, modifier = Modifier.size(140.dp).clip(RoundedCornerShape(32.dp)))
         Spacer(Modifier.height(16.dp))
         White(name, 40, FontWeight.Black)
         White(desc, 18, alpha = 0.85f)
-        s.favoriteHour?.let { White("Tu hora favorita: $it:00", 16, alpha = 0.7f) }
+        s.favoriteHour?.let { White(t("Your favorite hour: $it:00", "Tu hora favorita: $it:00"), 16, alpha = 0.7f) }
         Spacer(Modifier.height(8.dp))
-        White("Racha más reciente: ${s.streak} días seguidos 🔥", 16, alpha = 0.85f)
+        White(t("Latest streak: ${s.streak} days in a row 🔥", "Racha más reciente: ${s.streak} días seguidos 🔥"), 16, alpha = 0.85f)
     }
 }
 
@@ -296,27 +297,27 @@ private fun SummaryPage(s: StatsSummary, year: Int) {
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Image(painterResource(themedLogo()), null, modifier = Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)))
-                Text("  Mi $year en Stellar", color = Color.White, fontWeight = FontWeight.Black, fontSize = 20.sp)
+                Text(t("  My $year on Stellar", "  Mi $year en Stellar"), color = Color.White, fontWeight = FontWeight.Black, fontSize = 20.sp)
             }
             Spacer(Modifier.height(16.dp))
             Row {
                 Column(Modifier.weight(1f)) {
-                    Label("Top artistas")
+                    Label(t("Top artists", "Top artistas"))
                     s.topArtists.take(5).forEachIndexed { i, (a, _) -> Item("${i + 1}. $a") }
                 }
                 Column(Modifier.weight(1f)) {
-                    Label("Top canciones")
+                    Label(t("Top songs", "Top canciones"))
                     s.topSongs.take(5).forEachIndexed { i, (song, _) -> Item("${i + 1}. ${song.title}") }
                 }
             }
             Spacer(Modifier.height(14.dp))
             Row {
                 Column(Modifier.weight(1f)) {
-                    Label("Minutos")
+                    Label(t("Minutes", "Minutos"))
                     Text("${s.minutes}", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Black)
                 }
                 Column(Modifier.weight(1f)) {
-                    Label("Género top")
+                    Label(t("Top genre", "Género top"))
                     Text(s.topGenres.firstOrNull()?.first ?: "—", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black, maxLines = 1)
                 }
             }
@@ -330,7 +331,7 @@ private fun SummaryPage(s: StatsSummary, year: Int) {
         }) {
             Icon(Icons.Rounded.Share, null)
             Spacer(Modifier.width(8.dp))
-            Text("Compartir")
+            Text(t("Share", "Compartir"))
         }
     }
 }
@@ -352,6 +353,6 @@ private suspend fun shareBitmap(context: Context, bmp: Bitmap) {
         .putExtra(Intent.EXTRA_STREAM, uri)
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     send.clipData = ClipData.newRawUri("wrapped", uri)
-    runCatching { context.startActivity(Intent.createChooser(send, "Compartir mi Wrapped")) }
-        .onFailure { Toast.makeText(context, "No se pudo compartir", Toast.LENGTH_SHORT).show() }
+    runCatching { context.startActivity(Intent.createChooser(send, t("Share my Wrapped", "Compartir mi Wrapped"))) }
+        .onFailure { Toast.makeText(context, t("Couldn't share", "No se pudo compartir"), Toast.LENGTH_SHORT).show() }
 }

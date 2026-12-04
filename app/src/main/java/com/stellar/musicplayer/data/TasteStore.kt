@@ -85,7 +85,7 @@ object TasteStore {
 
     /** Texto corto para la UI: "😺×3", "😾×2", "😾 nunca". */
     fun label(level: Int): String = when {
-        level <= NEVER -> "😾 nunca"
+        level <= NEVER -> t("😾 never", "😾 nunca")
         level > 0 -> if (level == 1) "😺" else "😺×$level"
         level < 0 -> if (level == -1) "😾" else "😾×${-level}"
         else -> ""

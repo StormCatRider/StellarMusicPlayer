@@ -1,5 +1,6 @@
 package com.stellar.musicplayer.ui.favorites
 
+import com.stellar.musicplayer.data.t
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.systemBarsPadding
@@ -41,13 +42,13 @@ fun FavoritesScreen(vm: PlayerViewModel, onBack: () -> Unit, onOpenPlayer: () ->
             .systemBarsPadding()
     ) {
         ScreenHeader(
-            title = "Favoritos",
-            subtitle = "${songs.size} canciones",
+            title = t("Favorites", "Favoritos"),
+            subtitle = t("${songs.size} songs", "${songs.size} canciones"),
             backIcon = Icons.AutoMirrored.Rounded.ArrowForward,
             onBack = onBack,
         )
         if (songs.isEmpty()) {
-            EmptyMessage("Toca el ♥ en una canción para guardarla aquí", Modifier.weight(1f))
+            EmptyMessage(t("Tap the ♥ on a song to save it here", "Toca el ♥ en una canción para guardarla aquí"), Modifier.weight(1f))
         } else {
             LazyColumn(Modifier.weight(1f)) {
                 item { PlayShuffleRow({ vm.playSongs(songs) }, { vm.playSongs(songs, shuffle = true) }) }
@@ -57,7 +58,7 @@ fun FavoritesScreen(vm: PlayerViewModel, onBack: () -> Unit, onOpenPlayer: () ->
                         onClick = { vm.playSongs(songs, i) },
                         trailing = {
                             IconButton(onClick = { SettingsStore.toggleFavorite(s) }) {
-                                Icon(Icons.Rounded.Favorite, "Quitar de favoritos", tint = MaterialTheme.colorScheme.primary)
+                                Icon(Icons.Rounded.Favorite, t("Remove from favorites", "Quitar de favoritos"), tint = MaterialTheme.colorScheme.primary)
                             }
                         },
                     )

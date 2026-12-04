@@ -1,12 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Inglés (por defecto). El español está en values-es. El widget sigue el idioma del teléfono. -->
 <resources>
     <string name="app_name">Stellar</string>
     <string name="widget_name">Stellar Music</string>
-    <string name="widget_small_name">Stellar compacto</string>
+    <string name="widget_small_name">Stellar compact</string>
     <string name="widget_empty">Stellar Music Player</string>
-    <string name="widget_hint">Toca ▶ para reanudar</string>
-    <string name="cd_prev">Anterior</string>
-    <string name="cd_play">Reproducir o pausar</string>
-    <string name="cd_next">Siguiente</string>
-    <string name="cd_art">Portada</string>
+    <string name="widget_hint">Tap ▶ to resume</string>
+    <string name="cd_prev">Previous</string>
+    <string name="cd_play">Play or pause</string>
+    <string name="cd_next">Next</string>
+    <string name="cd_art">Cover</string>
 </resources>

@@ -12,9 +12,12 @@ android {
         applicationId = "com.stellar.musicplayer"
         minSdk = 29
         targetSdk = 35
-        // El workflow pasa -PappVersion=1.1.5 y -PappVersionCode=N; en Android Studio queda 1.0
-        versionCode = (project.findProperty("appVersionCode") as String?)?.toIntOrNull() ?: 1
-        versionName = (project.findProperty("appVersion") as String?) ?: "1.0"
+        // Versión de la app: se sube en cada cambio. Es la que se pone al publicar en GitHub (vX.Y.Z).
+        // El número interno sale solo de la versión (1.1.10 → 10110), así Android acepta la actualización.
+        val appVersion = "1.1.10"
+        val (vMajor, vMinor, vPatch) = appVersion.split(".").map { it.toInt() }
+        versionName = appVersion
+        versionCode = vMajor * 10000 + vMinor * 100 + vPatch
     }
 
     buildTypes {

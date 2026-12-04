@@ -135,15 +135,15 @@ object MusicRepository {
             while (c.moveToNext()) {
                 val id = c.getLong(iId)
                 val path = c.getString(iData) ?: continue
-                val artist = clean(c.getString(iArtist), "Artista desconocido")
+                val artist = clean(c.getString(iArtist), t("Unknown artist", "Artista desconocido"))
                 val albumArtist = if (iAlbumArtist >= 0) clean(c.getString(iAlbumArtist), artist) else artist
-                val genre = if (iGenre >= 0) clean(c.getString(iGenre), "Sin género")
-                else genresLegacy[id] ?: "Sin género"
+                val genre = if (iGenre >= 0) clean(c.getString(iGenre), t("No genre", "Sin género"))
+                else genresLegacy[id] ?: t("No genre", "Sin género")
                 out += Song(
                     id = id,
                     title = clean(c.getString(iTitle), path.substringAfterLast('/').substringBeforeLast('.')),
                     artist = artist,
-                    album = clean(c.getString(iAlbum), "Álbum desconocido"),
+                    album = clean(c.getString(iAlbum), t("Unknown album", "Álbum desconocido")),
                     albumId = c.getLong(iAlbumId),
                     albumArtist = albumArtist,
                     genre = genre,

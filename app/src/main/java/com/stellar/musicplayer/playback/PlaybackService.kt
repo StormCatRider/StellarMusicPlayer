@@ -1,5 +1,6 @@
 package com.stellar.musicplayer.playback
 
+import com.stellar.musicplayer.data.t
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -516,10 +517,10 @@ class PlaybackService : MediaLibraryService() {
         val bt = find(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP)
         val wired = find(AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_WIRED_HEADSET)
         val name = when {
-            usb != null -> "DAC USB ${usb.productName ?: ""}".trim()
+            usb != null -> (t("USB DAC", "DAC USB") + " ${usb.productName ?: ""}").trim()
             bt != null -> "Bluetooth ${bt.productName ?: ""}".trim()
-            wired != null -> "Audífonos con cable"
-            else -> "Bocina del teléfono"
+            wired != null -> t("Wired headphones", "Audífonos con cable")
+            else -> t("Phone speaker", "Bocina del teléfono")
         }
         OutputInfo.setDevice(name)
     }
@@ -527,7 +528,7 @@ class PlaybackService : MediaLibraryService() {
     private fun notifyCarMode() {
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(
-            NotificationChannel("car_mode", "Modo coche", NotificationManager.IMPORTANCE_HIGH)
+            NotificationChannel("car_mode", t("Car mode", "Modo coche"), NotificationManager.IMPORTANCE_HIGH)
         )
         val open = PendingIntent.getActivity(
             this, 2,
@@ -538,8 +539,8 @@ class PlaybackService : MediaLibraryService() {
         )
         val n = NotificationCompat.Builder(this, "car_mode")
             .setSmallIcon(R.drawable.ic_stat_stellar)
-            .setContentTitle("Modo coche listo")
-            .setContentText("Toca para abrir Stellar en modo coche")
+            .setContentTitle(t("Car mode ready", "Modo coche listo"))
+            .setContentText(t("Tap to open Stellar in car mode", "Toca para abrir Stellar en modo coche"))
             .setContentIntent(open)
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -557,7 +558,7 @@ class PlaybackService : MediaLibraryService() {
             return
         }
         if (Build.VERSION.SDK_INT < 34) {
-            OutputInfo.setBitPerfect("Bit-perfect requiere Android 14 o más nuevo", false)
+            OutputInfo.setBitPerfect(t("Bit-perfect needs Android 14 or newer", "Bit-perfect requiere Android 14 o más nuevo"), false)
             return
         }
         applyBitPerfect34()
@@ -575,7 +576,7 @@ class PlaybackService : MediaLibraryService() {
         val usb = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
             .firstOrNull { it.type == AudioDeviceInfo.TYPE_USB_DEVICE || it.type == AudioDeviceInfo.TYPE_USB_HEADSET }
         if (usb == null) {
-            OutputInfo.setBitPerfect("Conecta un DAC USB para bit-perfect", false)
+            OutputInfo.setBitPerfect(t("Connect a USB DAC for bit-perfect", "Conecta un DAC USB para bit-perfect"), false)
             lastBitPerfectRate = 0
             return
         }
@@ -585,7 +586,7 @@ class PlaybackService : MediaLibraryService() {
             val modes = runCatching { audioManager.getSupportedMixerAttributes(usb) }.getOrDefault(emptyList())
                 .filter { it.mixerBehavior == AudioMixerAttributes.MIXER_BEHAVIOR_BIT_PERFECT }
             if (modes.isEmpty()) {
-                OutputInfo.setBitPerfect("Este DAC no ofrece modo bit-perfect", false)
+                OutputInfo.setBitPerfect(t("This DAC doesn't offer bit-perfect mode", "Este DAC no ofrece modo bit-perfect"), false)
                 return@launch
             }
             val match = modes.firstOrNull { it.format.sampleRate == rate && it.format.encoding == AudioFormat.ENCODING_PCM_FLOAT }
@@ -594,7 +595,7 @@ class PlaybackService : MediaLibraryService() {
             val ok = runCatching { audioManager.setPreferredMixerAttributes(platformMediaAttrs, usb, match) }.getOrDefault(false)
             val khz = match.format.sampleRate / 1000f
             OutputInfo.setBitPerfect(
-                if (ok) "Bit-perfect activo · ${if (khz % 1f == 0f) khz.toInt() else khz} kHz" else "No se pudo activar bit-perfect",
+                if (ok) t("Bit-perfect on · ${if (khz % 1f == 0f) khz.toInt() else khz} kHz", "Bit-perfect activo · ${if (khz % 1f == 0f) khz.toInt() else khz} kHz") else t("Couldn't turn on bit-perfect", "No se pudo activar bit-perfect"),
                 ok,
             )
             // Si cambió la frecuencia, reabrir la salida para que use el nuevo mezclador

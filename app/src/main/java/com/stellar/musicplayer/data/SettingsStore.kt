@@ -62,6 +62,12 @@ data class Settings(
     val coverColorMode: String = "vivid",
     /** Detecta portadas negras, grises y metálicas y les da su propio fondo (negro real, gris real o metal). */
     val detectNeutralCovers: Boolean = true,
+    /** Idioma: "system" (el del teléfono), "es" o "en". */
+    val language: String = "system",
+    /** Aviso de Ko-fi: 0 = aún no, 1 = se mostró a los 1,000 min y eligió "Ahora no", 2 = ya no se muestra. */
+    val donationStage: Int = 0,
+    /** Minutos escuchados cuando se mostró el primer aviso (para que el segundo no salga enseguida). */
+    val donationShownAtMin: Long = 0L,
     /** Intensidad del color del fondo y la luz: "sober" (sobrio), "vivid" (vivo), "neon" (neón). */
     val colorVividness: String = "vivid",
     /** Adaptativa: "soft" (difuminado suave) o "led" (LEDs neón con segmentos visibles). */
@@ -119,11 +125,13 @@ object SettingsStore {
         prefs = context.getSharedPreferences("stellar_settings", Context.MODE_PRIVATE)
         snapPrefs = context.getSharedPreferences("stellar_snapshot", Context.MODE_PRIVATE)
         _state.value = read()
+        I18n.set(_state.value.language)
     }
 
     fun update(transform: (Settings) -> Settings) {
         _state.update(transform)
         write(_state.value)
+        I18n.set(_state.value.language)
     }
 
     fun isFavorite(song: Song) = song.path in _state.value.favorites
@@ -167,6 +175,9 @@ object SettingsStore {
             themedIcon = prefs.getBoolean("themedIcon", d.themedIcon),
             coverColorMode = prefs.getString("coverColorMode", d.coverColorMode) ?: d.coverColorMode,
             detectNeutralCovers = prefs.getBoolean("detectNeutralCovers", d.detectNeutralCovers),
+            language = prefs.getString("language", d.language) ?: d.language,
+            donationStage = prefs.getInt("donationStage", d.donationStage),
+            donationShownAtMin = prefs.getLong("donationShownAtMin", d.donationShownAtMin),
             colorVividness = prefs.getString("colorVividness", d.colorVividness) ?: d.colorVividness,
             adaptiveLook = prefs.getString("adaptiveLook", d.adaptiveLook) ?: d.adaptiveLook,
             adaptiveZones = prefs.getInt("adaptiveZones", d.adaptiveZones).coerceIn(3, 16),
@@ -218,6 +229,9 @@ object SettingsStore {
             .putBoolean("themedIcon", s.themedIcon)
             .putString("coverColorMode", s.coverColorMode)
             .putBoolean("detectNeutralCovers", s.detectNeutralCovers)
+            .putString("language", s.language)
+            .putInt("donationStage", s.donationStage)
+            .putLong("donationShownAtMin", s.donationShownAtMin)
             .putString("colorVividness", s.colorVividness)
             .putString("adaptiveLook", s.adaptiveLook)
             .putInt("adaptiveZones", s.adaptiveZones)

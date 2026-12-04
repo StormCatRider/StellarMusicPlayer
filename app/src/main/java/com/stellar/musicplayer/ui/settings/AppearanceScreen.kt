@@ -1,5 +1,6 @@
 package com.stellar.musicplayer.ui.settings
 
+import com.stellar.musicplayer.data.t
 import android.graphics.BitmapFactory
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
@@ -90,8 +91,8 @@ fun AppearanceScreen(onBack: () -> Unit) {
             .systemBarsPadding()
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(4.dp)) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Volver") }
-            Text("Aspecto", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, t("Back", "Volver")) }
+            Text(t("Appearance", "Aspecto"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         }
         // Vista previa fija arriba
         Box(Modifier.fillMaxWidth().padding(bottom = 8.dp), contentAlignment = Alignment.Center) {
@@ -163,7 +164,7 @@ private fun AppearancePreview(song: Song?) {
                     .padding(horizontal = 12.dp, vertical = 14.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text("Reproduciendo", fontSize = 7.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(t("Now playing", "Reproduciendo"), fontSize = 7.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.weight(1f))
                 val artMod = Modifier.fillMaxWidth().aspectRatio(1f)
                 if (settings.coverStyle == "vinyl") {
@@ -185,11 +186,11 @@ private fun AppearancePreview(song: Song?) {
                 }
                 Spacer(Modifier.weight(1f))
                 Text(
-                    song?.title ?: "Canción de ejemplo",
+                    song?.title ?: t("Sample song", "Canción de ejemplo"),
                     fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    song?.artist ?: "Nada sonando",
+                    song?.artist ?: t("Nothing playing", "Nada sonando"),
                     fontSize = 8.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )

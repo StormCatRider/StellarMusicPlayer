@@ -31,7 +31,7 @@ object DailyMixEngine {
     suspend fun mixes(force: Boolean = false): List<Mix> = withContext(Dispatchers.Default) {
         val lib = MusicRepository.library.value
         val today = LocalDate.now().toEpochDay()
-        val key = "$today:${lib.songs.size}:${TasteStore.prefsFlow.value.hashCode()}"
+        val key = "$today:${lib.songs.size}:${TasteStore.prefsFlow.value.hashCode()}:${I18n.spanish}"
         if (!force && key == cacheKey) return@withContext cache
         val result = build(lib, today)
         cacheKey = key
@@ -66,17 +66,17 @@ object DailyMixEngine {
         fun reason(s: Song, context: String?): String {
             val parts = ArrayList<String>(3)
             val pref = taste[s.path] ?: TasteStore.NORMAL
-            if (pref > 0) parts += "Le diste ${TasteStore.label(pref)}"
-            if (s.path in favs) parts += "Está en tus favoritas"
+            if (pref > 0) parts += t("You gave it ${TasteStore.label(pref)}", "Le diste ${TasteStore.label(pref)}")
+            if (s.path in favs) parts += t("It's in your favorites", "Está en tus favoritas")
             val a = stats[s.path]
             when {
-                a == null -> parts += "Nunca la has escuchado"
-                now - a.lastPlayed > 45 * DAY_MS -> parts += "No la escuchas desde hace ${(now - a.lastPlayed) / DAY_MS} días"
-                a.plays >= 5 -> parts += "La has escuchado ${a.plays} veces"
+                a == null -> parts += t("You've never heard it", "Nunca la has escuchado")
+                now - a.lastPlayed > 45 * DAY_MS -> parts += t("You haven't heard it in ${(now - a.lastPlayed) / DAY_MS} days", "No la escuchas desde hace ${(now - a.lastPlayed) / DAY_MS} días")
+                a.plays >= 5 -> parts += t("You've heard it ${a.plays} times", "La has escuchado ${a.plays} veces")
             }
-            if (pref < 0) parts += "Le diste ${TasteStore.label(pref)}, saldrá poco"
+            if (pref < 0) parts += t("You gave it ${TasteStore.label(pref)}, it'll show up less", "Le diste ${TasteStore.label(pref)}, saldrá poco")
             context?.let { parts.add(0, it) }
-            return parts.take(2).joinToString(" · ").ifEmpty { "Elegida al azar para variar" }
+            return parts.take(2).joinToString(" · ").ifEmpty { t("Picked at random for variety", "Elegida al azar para variar") }
         }
         fun reasons(list: List<Song>, context: (Song) -> String? = { null }) =
             list.associate { it.id to reason(it, context(it)) }
@@ -88,13 +88,13 @@ object DailyMixEngine {
         // 1) Tu mezcla del día
         val daily = weightedSample(songs, 40, rnd(), ::weight)
         mixes += Mix(
-            "daily", "Tu mezcla del día", "Lo que más te gusta + algo nuevo",
+            "daily", t("Your mix of the day", "Tu mezcla del día"), t("What you love + something new", "Lo que más te gusta + algo nuevo"),
             daily, 0.75f, reasons(daily),
         )
 
         // 2) Mixes por género (según tiempo escuchado o, si no hay historial, por cantidad)
         val genreScore = songs.groupBy { it.genre }
-            .filterKeys { it != "Sin género" }
+            .filterKeys { it != t("No genre", "Sin género") }
             .filterValues { it.size >= 8 }
             .mapValues { (_, list) -> list.sumOf { (stats[it.path]?.listenedMs ?: 0L) + 1_000L } }
         genreScore.entries.sortedByDescending { it.value }.take(3).forEachIndexed { i, (genre, _) ->
@@ -103,7 +103,7 @@ object DailyMixEngine {
             if (picked.size >= 6) {
                 mixes += Mix(
                     "genre:$genre", "Mix $genre", topArtists(picked), picked, (0.05f + i * 0.28f) % 1f,
-                    reasons(picked) { "Es de $genre, uno de tus géneros más escuchados" },
+                    reasons(picked) { t("It's $genre, one of your most played genres", "Es de $genre, uno de tus géneros más escuchados") },
                 )
             }
         }
@@ -121,10 +121,10 @@ object DailyMixEngine {
                 val picked = (weightedSample(own, 15, rnd(), ::weight) + weightedSample(similar, 15, rnd(), ::weight))
                     .shuffled(rnd())
                 if (picked.size >= 6) mixes += Mix(
-                    "artist:$topArtist", "Mix de $topArtist", "Y artistas parecidos", picked, 0.55f,
+                    "artist:$topArtist", t("$topArtist Mix", "Mix de $topArtist"), t("And similar artists", "Y artistas parecidos"), picked, 0.55f,
                     reasons(picked) { s ->
-                        if (s.artist == topArtist) "$topArtist es tu artista más escuchado"
-                        else "Es ${s.genre}, como $topArtist"
+                        if (s.artist == topArtist) t("$topArtist is your most played artist", "$topArtist es tu artista más escuchado")
+                        else t("It's ${s.genre}, like $topArtist", "Es ${s.genre}, como $topArtist")
                     },
                 )
             }
@@ -136,7 +136,7 @@ object DailyMixEngine {
         val rediscoverPool = if (old.size >= 25) old else old + never
         val rediscover = weightedSample(rediscoverPool, 30, rnd(), ::weight)
         if (rediscover.size >= 6) {
-            mixes += Mix("rediscover", "Redescubre", "Canciones que tenías olvidadas", rediscover, 0.35f, reasons(rediscover))
+            mixes += Mix("rediscover", t("Rediscover", "Redescubre"), t("Songs you had forgotten", "Canciones que tenías olvidadas"), rediscover, 0.35f, reasons(rediscover))
         }
 
         return mixes.take(6)

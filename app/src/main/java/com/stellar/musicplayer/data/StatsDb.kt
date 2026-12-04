@@ -61,6 +61,13 @@ object StatsDb {
         }
     }
 
+    /** Minutos escuchados en total (todas las reproducciones). */
+    fun totalMinutes(): Long = runCatching {
+        helper.readableDatabase.rawQuery("SELECT COALESCE(SUM(ms), 0) FROM plays", null).use { c ->
+            if (c.moveToFirst()) c.getLong(0) / 60_000 else 0L
+        }
+    }.getOrDefault(0L)
+
     fun aggregates(from: Long = 0, to: Long = Long.MAX_VALUE): Map<String, PlayAgg> {
         val out = HashMap<String, PlayAgg>()
         runCatching {

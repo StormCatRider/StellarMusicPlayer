@@ -1,5 +1,6 @@
 package com.stellar.musicplayer.ui.settings
 
+import com.stellar.musicplayer.data.t
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -66,13 +67,13 @@ fun ThemeEditorDialog(
     var picking by remember { mutableStateOf<String?>(null) }
 
     val roles: List<Triple<String, Long, (Long) -> StellarPalette>> = listOf(
-        Triple("Fondo", p.background) { v: Long -> p.copy(background = v) },
-        Triple("Superficie", p.surface) { v: Long -> p.copy(surface = v) },
-        Triple("Tarjetas", p.surfaceVariant) { v: Long -> p.copy(surfaceVariant = v) },
-        Triple("Acento principal", p.primary) { v: Long -> p.copy(primary = v) },
-        Triple("Acento secundario", p.secondary) { v: Long -> p.copy(secondary = v) },
-        Triple("Texto", p.onBackground) { v: Long -> p.copy(onBackground = v) },
-        Triple("Texto secundario", p.onSurfaceVariant) { v: Long -> p.copy(onSurfaceVariant = v) },
+        Triple(t("Background", "Fondo"), p.background) { v: Long -> p.copy(background = v) },
+        Triple(t("Surface", "Superficie"), p.surface) { v: Long -> p.copy(surface = v) },
+        Triple(t("Cards", "Tarjetas"), p.surfaceVariant) { v: Long -> p.copy(surfaceVariant = v) },
+        Triple(t("Main accent", "Acento principal"), p.primary) { v: Long -> p.copy(primary = v) },
+        Triple(t("Secondary accent", "Acento secundario"), p.secondary) { v: Long -> p.copy(secondary = v) },
+        Triple(t("Text", "Texto"), p.onBackground) { v: Long -> p.copy(onBackground = v) },
+        Triple(t("Secondary text", "Texto secundario"), p.onSurfaceVariant) { v: Long -> p.copy(onSurfaceVariant = v) },
     )
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
@@ -83,9 +84,9 @@ fun ThemeEditorDialog(
                 .systemBarsPadding()
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(4.dp)) {
-                IconButton(onClick = onDismiss) { Icon(Icons.Rounded.Close, "Cerrar") }
-                Text("Editor de tema", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                TextButton(enabled = p.name.isNotBlank(), onClick = { onSave(p.copy(isCustom = true)) }) { Text("Guardar") }
+                IconButton(onClick = onDismiss) { Icon(Icons.Rounded.Close, t("Close", "Cerrar")) }
+                Text(t("Theme editor", "Editor de tema"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                TextButton(enabled = p.name.isNotBlank(), onClick = { onSave(p.copy(isCustom = true)) }) { Text(t("Save", "Guardar")) }
             }
             Column(
                 Modifier
@@ -98,7 +99,7 @@ fun ThemeEditorDialog(
                 OutlinedTextField(
                     value = p.name,
                     onValueChange = { p = p.copy(name = it.take(24)) },
-                    label = { Text("Nombre del tema") },
+                    label = { Text(t("Theme name", "Nombre del tema")) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -108,7 +109,7 @@ fun ThemeEditorDialog(
                         .padding(vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("Tema oscuro (iconos claros en la barra de estado)", modifier = Modifier.weight(1f))
+                    Text(t("Dark theme (light status bar icons)", "Tema oscuro (iconos claros en la barra de estado)"), modifier = Modifier.weight(1f))
                     Switch(checked = p.isDark, onCheckedChange = { p = p.copy(isDark = it) })
                 }
                 roles.forEach { (label, value, _) ->
@@ -171,8 +172,8 @@ private fun ThemePreview(p: StellarPalette) {
             contentAlignment = Alignment.Center,
         ) { Icon(Icons.Rounded.MusicNote, null, tint = Color(p.onBackground), modifier = Modifier.size(40.dp)) }
         Spacer(Modifier.height(10.dp))
-        Text("Nombre de la canción", color = Color(p.onBackground), fontWeight = FontWeight.Bold)
-        Text("Artista · Álbum", color = Color(p.onSurfaceVariant), style = MaterialTheme.typography.bodySmall)
+        Text(t("Song title", "Nombre de la canción"), color = Color(p.onBackground), fontWeight = FontWeight.Bold)
+        Text(t("Artist · Album", "Artista · Álbum"), color = Color(p.onSurfaceVariant), style = MaterialTheme.typography.bodySmall)
         Spacer(Modifier.height(10.dp))
         Box(
             Modifier
@@ -247,11 +248,11 @@ private fun ColorPickerDialog(
                             )
                         )
                 )
-                Text("Tono", style = MaterialTheme.typography.labelMedium)
+                Text(t("Hue", "Tono"), style = MaterialTheme.typography.labelMedium)
                 Slider(value = h, onValueChange = { h = it; syncHex(Color.hsv(it, s, v)) }, valueRange = 0f..360f)
-                Text("Saturación", style = MaterialTheme.typography.labelMedium)
+                Text(t("Saturation", "Saturación"), style = MaterialTheme.typography.labelMedium)
                 Slider(value = s, onValueChange = { s = it; syncHex(Color.hsv(h, it, v)) }, valueRange = 0f..1f)
-                Text("Brillo", style = MaterialTheme.typography.labelMedium)
+                Text(t("Brightness", "Brillo"), style = MaterialTheme.typography.labelMedium)
                 Slider(value = v, onValueChange = { v = it; syncHex(Color.hsv(h, s, it)) }, valueRange = 0f..1f)
                 OutlinedTextField(
                     value = hexText,
@@ -273,7 +274,7 @@ private fun ColorPickerDialog(
                 Spacer(Modifier.width(1.dp))
             }
         },
-        confirmButton = { Button(onClick = { onPick(color) }) { Text("Usar color") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
+        confirmButton = { Button(onClick = { onPick(color) }) { Text(t("Use color", "Usar color")) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(t("Cancel", "Cancelar")) } },
     )
 }

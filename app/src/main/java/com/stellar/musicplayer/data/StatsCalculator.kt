@@ -5,7 +5,12 @@ import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.ZoneId
 
-enum class StatsPeriod(val label: String) { WEEK("Semana"), MONTH("Mes"), YEAR("Año"), ALL("Siempre") }
+enum class StatsPeriod(private val en: String, private val es: String) {
+    WEEK("Week", "Semana"), MONTH("Month", "Mes"), YEAR("Year", "Año"), ALL("All time", "Siempre");
+
+    /** Nombre en el idioma actual. */
+    val label: String get() = t(en, es)
+}
 
 data class StatsSummary(
     val totalMs: Long = 0,
@@ -69,7 +74,7 @@ object StatsCalculator {
         for ((p, ms) in songMs) {
             val s = songOf(p) ?: continue
             artistMs[s.artist] = (artistMs[s.artist] ?: 0L) + ms
-            if (s.genre != "Sin género") genreMs[s.genre] = (genreMs[s.genre] ?: 0L) + ms
+            if (s.genre != t("No genre", "Sin género")) genreMs[s.genre] = (genreMs[s.genre] ?: 0L) + ms
             albumMs[s.albumId] = (albumMs[s.albumId] ?: 0L) + ms
         }
         val albumsById = lib.albums.associateBy { it.id }
@@ -94,10 +99,10 @@ object StatsCalculator {
 
     /** "Personalidad" según la hora favorita (para el Wrapped). */
     fun catPersonality(hour: Int?): Pair<String, String> = when (hour) {
-        null -> "Gato curioso" to "Apenas empiezas tu historia musical"
-        in 5..10 -> "Gato madrugador" to "La música te acompaña desde temprano"
-        in 11..17 -> "Gato de tarde" to "Tus mejores horas son a media tarde"
-        in 18..21 -> "Gato del atardecer" to "Cierras el día con tu música"
-        else -> "Gato nocturno" to "Cuando todos duermen, tú escuchas"
+        null -> t("Curious cat", "Gato curioso") to t("Your music story is just beginning", "Apenas empiezas tu historia musical")
+        in 5..10 -> t("Early-bird cat", "Gato madrugador") to t("Music keeps you company from early on", "La música te acompaña desde temprano")
+        in 11..17 -> t("Afternoon cat", "Gato de tarde") to t("Your best hours are mid-afternoon", "Tus mejores horas son a media tarde")
+        in 18..21 -> t("Sunset cat", "Gato del atardecer") to t("You end the day with your music", "Cierras el día con tu música")
+        else -> t("Night owl cat", "Gato nocturno") to t("When everyone's asleep, you're listening", "Cuando todos duermen, tú escuchas")
     }
 }

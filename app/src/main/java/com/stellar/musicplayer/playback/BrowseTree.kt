@@ -1,5 +1,6 @@
 package com.stellar.musicplayer.playback
 
+import com.stellar.musicplayer.data.t
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import com.stellar.musicplayer.data.MusicRepository
@@ -40,13 +41,13 @@ object BrowseTree {
     fun root(): MediaItem = browsable(ROOT, "Stellar")
 
     private fun topLevel(): List<MediaItem> = listOf(
-        browsable(FAVORITES, "Favoritos"),
+        browsable(FAVORITES, t("Favorites", "Favoritos")),
         browsable(PLAYLISTS, "Playlists", type = MediaMetadata.MEDIA_TYPE_FOLDER_PLAYLISTS),
-        browsable(ALBUMS, "Álbumes", type = MediaMetadata.MEDIA_TYPE_FOLDER_ALBUMS),
-        browsable(ARTISTS, "Artistas", type = MediaMetadata.MEDIA_TYPE_FOLDER_ARTISTS),
-        browsable(GENRES, "Géneros", type = MediaMetadata.MEDIA_TYPE_FOLDER_GENRES),
-        browsable(FOLDERS, "Carpetas"),
-        browsable(SONGS, "Todas las canciones"),
+        browsable(ALBUMS, t("Albums", "Álbumes"), type = MediaMetadata.MEDIA_TYPE_FOLDER_ALBUMS),
+        browsable(ARTISTS, t("Artists", "Artistas"), type = MediaMetadata.MEDIA_TYPE_FOLDER_ARTISTS),
+        browsable(GENRES, t("Genres", "Géneros"), type = MediaMetadata.MEDIA_TYPE_FOLDER_GENRES),
+        browsable(FOLDERS, t("Folders", "Carpetas")),
+        browsable(SONGS, t("All songs", "Todas las canciones")),
     )
 
     fun item(id: String): MediaItem? {
@@ -76,16 +77,16 @@ object BrowseTree {
                 browsable("album:${it.id}", it.title, it.artist, MediaMetadata.MEDIA_TYPE_ALBUM)
             }
             ARTISTS -> lib.artists.map {
-                browsable("artist:${it.name}", it.name, "${it.songs.size} canciones", MediaMetadata.MEDIA_TYPE_ARTIST)
+                browsable("artist:${it.name}", it.name, t("${it.songs.size} songs", "${it.songs.size} canciones"), MediaMetadata.MEDIA_TYPE_ARTIST)
             }
             GENRES -> lib.genres.map {
-                browsable("genre:${it.name}", it.name, "${it.songs.size} canciones", MediaMetadata.MEDIA_TYPE_GENRE)
+                browsable("genre:${it.name}", it.name, t("${it.songs.size} songs", "${it.songs.size} canciones"), MediaMetadata.MEDIA_TYPE_GENRE)
             }
             FOLDERS -> lib.folders.sorted().map {
                 browsable("folder:$it", folderDisplayName(it), it)
             }
             PLAYLISTS -> PlaylistStore.playlists.value.map {
-                browsable("playlist:${it.name}", it.name, "${it.paths.size} canciones", MediaMetadata.MEDIA_TYPE_PLAYLIST)
+                browsable("playlist:${it.name}", it.name, t("${it.paths.size} songs", "${it.paths.size} canciones"), MediaMetadata.MEDIA_TYPE_PLAYLIST)
             }
             else -> songsFor(parentId).map { it.toMediaItem("$parentId|${it.id}") }
         }
