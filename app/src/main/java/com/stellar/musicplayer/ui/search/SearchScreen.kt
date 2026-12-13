@@ -144,7 +144,11 @@ fun SearchScreen(vm: PlayerViewModel, onBack: () -> Unit, onOpenPlayer: () -> Un
             if (songs.isNotEmpty()) {
                 item { Section(t("Songs (${songs.size})", "Canciones (${songs.size})")) }
                 itemsIndexed(songs, key = { _, s -> s.id }) { i, s ->
-                    SongRow(s, vm, isCurrent = s.id == player.song?.id, onClick = { vm.playSongs(songs, i); onOpenPlayer() })
+                    SongRow(
+                        s, vm, isCurrent = s.id == player.song?.id,
+                        onClick = { vm.playSongs(songs, i); onOpenPlayer() },
+                        marqueeTitle = true,
+                    )
                 }
             }
         }
