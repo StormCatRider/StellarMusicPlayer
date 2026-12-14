@@ -4,6 +4,7 @@ import com.stellar.musicplayer.data.t
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -235,6 +236,8 @@ fun SongRow(
     trailing: (@Composable () -> Unit)? = null,
     /** Línea extra debajo (p. ej. "¿Por qué esta canción?" en los mixes). */
     note: String? = null,
+    /** Título largo desplazándose en una línea (marquee) en vez de cortarse con "…". */
+    marqueeTitle: Boolean = false,
 ) {
     var menu by remember { mutableStateOf(false) }
     var playlistDialog by remember { mutableStateOf(false) }
@@ -256,7 +259,9 @@ fun SongRow(
                 .padding(horizontal = 12.dp)
         ) {
             Text(
-                song.title, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                song.title, maxLines = 1,
+                overflow = if (marqueeTitle) TextOverflow.Clip else TextOverflow.Ellipsis,
+                modifier = if (marqueeTitle) Modifier.basicMarquee() else Modifier,
                 color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                 fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal,
             )

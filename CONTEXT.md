@@ -333,3 +333,4 @@ app/src/main/java/com/stellar/musicplayer/
 | (pendiente) | — | Pantalla Aspecto con vista previa; fondo Adaptativo (difuminada/manchas/bordes); muestreo por cuñas o paleta; sin barrido |
 | (pendiente) | — | Adaptativa + Tonos combinables en el fondo; color de bordes elegible en Adaptativa |
 | (pendiente) | — | Portadas oscuras y metálicas (negro real, gris real, metal cepillado automático); gato en el vinilo como portada por defecto; sin Releases automáticos; textos sin alusiones a otros productos; tonos más notorios en Adaptativa |
+| 1.1.11 | — | Búsqueda: títulos largos se desplazan (marquee) en vez de cortarse |
