@@ -70,6 +70,9 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.jaudiotagger.audio.AudioFileIO
+import org.jaudiotagger.audio.exceptions.CannotReadException
+import org.jaudiotagger.audio.wav.WavOptions
+import org.jaudiotagger.audio.wav.WavSaveOptions
 import org.jaudiotagger.tag.FieldKey
 import org.jaudiotagger.tag.TagOptionSingleton
 import org.jaudiotagger.tag.images.AndroidArtwork
@@ -138,8 +141,20 @@ object TagWriter {
     }
 
     private fun applyEdit(file: File, edit: TagEdit) {
-        TagOptionSingleton.getInstance().setAndroid(true)
-        val audio = AudioFileIO.read(file)
+        TagOptionSingleton.getInstance().apply {
+            setAndroid(true)
+            // WAV guarda las etiquetas en dos lugares (ID3 e INFO): sin sincronizarlos se pierden los cambios
+            wavOptions = WavOptions.READ_ID3_UNLESS_ONLY_INFO_AND_SYNC
+            wavSaveOptions = WavSaveOptions.SAVE_BOTH_AND_SYNC
+        }
+        val audio = try {
+            AudioFileIO.read(file)
+        } catch (e: CannotReadException) {
+            // P. ej. OPUS: la librería no tiene lector para ese formato
+            if (e.message?.startsWith("No Reader") != true) throw e
+            val format = file.extension.uppercase()
+            throw IOException(t("$format files can't be edited", "los archivos $format no se pueden editar"))
+        }
         val tag = audio.tagOrCreateAndSetDefault
         fun put(key: FieldKey, value: String) {
             if (value.isBlank()) runCatching { tag.deleteField(key) } else tag.setField(key, value.trim())
