@@ -132,6 +132,9 @@
   - **Editor:** escribir o pegar, importar `.lrc` y **sincronizar tocando** "Marcar línea" (compensa 150 ms). Desde v1.7 los controles de sincronizar están **arriba de la lista**, para que nunca queden ocultos.
   - Se guarda como `.lrc` junto al audio. Requiere "Acceso a todos los archivos".
 - **Editor de etiquetas y portada** dentro del archivo (jaudiotagger con `setAndroid(true)`): título, artista, álbum, artista del álbum, género, año, pista y portada.
+  - Edita una **copia en caché** y escribe el resultado encima del original (mismo archivo, mismo id de MediaStore). Espera a que Android lo vuelva a leer antes de refrescar la biblioteca, y actualiza la cola (`QueueOrder.refresh`).
+  - Si la canción está sonando, `QueueOrder.withSongReleased` la suelta un momento y sigue en el mismo segundo.
+  - Los editores de etiquetas y de letra guardan la canción con la que se abrieron (antes, si empezaba otra, se escribía en la otra).
 
 ### Estadísticas y Wrapped
 - **Historial** en SQLite (`StatsDb`):
@@ -338,3 +341,4 @@ app/src/main/java/com/stellar/musicplayer/
 | (pendiente) | — | Portadas oscuras y metálicas (negro real, gris real, metal cepillado automático); gato en el vinilo como portada por defecto; sin Releases automáticos; textos sin alusiones a otros productos; tonos más notorios en Adaptativa |
 | 1.1.11 | — | Búsqueda: títulos largos se desplazan (marquee) en vez de cortarse |
 | 1.1.12 | — | Búsqueda: álbumes y artistas se abren; ya no se abre una canción sin querer al teclear; la búsqueda y los mixes ya no tapan Cola, Favoritos, etc.; atrás cierra la canción antes que el álbum abierto en la Biblioteca |
+| 1.1.13 | — | Editor de etiquetas: guarda en la canción correcta aunque cambie la que suena, y los cambios se ven al terminar |

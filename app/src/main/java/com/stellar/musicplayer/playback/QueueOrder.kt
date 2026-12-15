@@ -8,6 +8,9 @@ import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.ShuffleOrder
+import com.stellar.musicplayer.data.Song
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Orden REAL de reproducción de la cola.
@@ -119,6 +122,33 @@ object QueueOrder {
         val o = before.map { if (it >= idx) it + 1 else it }.toMutableList()
         o.add(r.position.coerceIn(0, o.size), idx)
         setShuffle(p, o)
+    }
+
+    /**
+     * Ejecuta [block] (que reescribe el archivo de la canción) sin que el reproductor lo tenga abierto.
+     * Si es la actual o la siguiente (ya precargada), se detiene y después sigue en el mismo segundo.
+     */
+    suspend fun <T> withSongReleased(songId: Long, block: suspend () -> T): T = withContext(Dispatchers.Main.immediate) {
+        val p = player
+        val inUse = p != null && p.playbackState != Player.STATE_IDLE &&
+            listOf(p.currentMediaItemIndex, p.nextMediaItemIndex).any {
+                it in 0 until p.mediaItemCount && p.getMediaItemAt(it).songId() == songId
+            }
+        if (inUse) p?.stop()
+        try {
+            block()
+        } finally {
+            if (inUse) player?.let { if (it.playbackState == Player.STATE_IDLE) it.prepare() }
+        }
+    }
+
+    /** Actualiza título, artista, etc. de una canción en la cola (notificación, bloqueo) sin cortarla. */
+    fun refresh(song: Song) {
+        val p = player ?: return
+        for (i in 0 until p.mediaItemCount) {
+            val old = p.getMediaItemAt(i)
+            if (old.songId() == song.id) p.replaceMediaItem(i, song.toMediaItem(old.mediaId))
+        }
     }
 
     /** Al reconstruir el reproductor (Hi-Fi) se conserva el orden aleatorio. */

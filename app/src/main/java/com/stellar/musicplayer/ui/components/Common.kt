@@ -89,7 +89,7 @@ private class ArtLoad(val key: Long?, val bmp: Bitmap?, val done: Boolean)
 private fun rememberArtworkLoad(song: Song?, sizePx: Int): ArtLoad {
     val context = LocalContext.current
     val cached = song?.let { ArtworkLoader.cached(it, sizePx) }
-    val load by produceState(ArtLoad(song?.id, cached, song == null || cached != null), song?.id, sizePx) {
+    val load by produceState(ArtLoad(song?.id, cached, song == null || cached != null), song?.id, sizePx, ArtworkLoader.version) {
         value = ArtLoad(song?.id, song?.let { ArtworkLoader.load(context, it, sizePx) }, true)
     }
     return load

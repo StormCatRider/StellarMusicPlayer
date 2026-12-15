@@ -281,6 +281,9 @@ class PlaybackService : MediaLibraryService() {
             if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) saveSnapshot()
         }
 
+        // Al editar etiquetas cambian los datos de la canción sin cambiar de canción
+        override fun onMediaMetadataChanged(mediaMetadata: androidx.media3.common.MediaMetadata) = updateWidget()
+
         override fun onTracksChanged(tracks: Tracks) {
             replayGain = ReplayGain.read(tracks)
             applyGain()
