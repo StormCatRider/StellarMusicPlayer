@@ -72,6 +72,7 @@
   - El botón de ecualizador en la barra abre Sonido.
   - Si una pantalla se abrió desde la canción, el gesto contrario o el botón atrás **regresa a la canción** (`returnToPlayer` en `StellarRoot`).
   - **Las canciones se cambian solo con los botones** ⏮ ⏭.
+- **Búsqueda y mix** solo se ven sobre Inicio: si desde la canción se va a otra pantalla de la cruz, se esconden y al regresar siguen como estaban (`atHome` y `rememberSaveableStateHolder` en `StellarRoot`).
 - **Otras capas:** MixScreen, Estadísticas, Ajustes, Wrapped y Modo coche. El botón atrás cierra primero la capa que está encima.
 
 ## 5. Funciones
@@ -336,4 +337,4 @@ app/src/main/java/com/stellar/musicplayer/
 | (pendiente) | — | Adaptativa + Tonos combinables en el fondo; color de bordes elegible en Adaptativa |
 | (pendiente) | — | Portadas oscuras y metálicas (negro real, gris real, metal cepillado automático); gato en el vinilo como portada por defecto; sin Releases automáticos; textos sin alusiones a otros productos; tonos más notorios en Adaptativa |
 | 1.1.11 | — | Búsqueda: títulos largos se desplazan (marquee) en vez de cortarse |
-| 1.1.12 | — | Búsqueda: álbumes y artistas se abren; ya no se abre una canción sin querer al teclear |
+| 1.1.12 | — | Búsqueda: álbumes y artistas se abren; ya no se abre una canción sin querer al teclear; la búsqueda y los mixes ya no tapan Cola, Favoritos, etc. |

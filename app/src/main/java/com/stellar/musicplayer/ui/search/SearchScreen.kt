@@ -90,11 +90,18 @@ fun SearchScreen(vm: PlayerViewModel, isTop: Boolean, onBack: () -> Unit, onOpen
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    // Solo al abrir: si se regresa a una búsqueda ya hecha, no sacar el teclado
+    LaunchedEffect(Unit) { if (query.isEmpty()) runCatching { focus.requestFocus() } }
 
     val q = remember(query) { norm(query.trim()) }
     // Al cambiar el texto, volver arriba (si no, la lista se queda a la mitad)
-    LaunchedEffect(q) { listState.scrollToItem(0) }
+    var scrolledFor by rememberSaveable { mutableStateOf("") }
+    LaunchedEffect(q) {
+        if (q != scrolledFor) {
+            scrolledFor = q
+            listState.scrollToItem(0)
+        }
+    }
     val words = remember(q) { q.split(' ').filter { it.isNotBlank() } }
     fun matches(text: String) = words.isNotEmpty() && words.all { norm(text).contains(it) }
 
