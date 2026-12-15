@@ -343,3 +343,4 @@ app/src/main/java/com/stellar/musicplayer/
 | 1.1.11 | — | Búsqueda: títulos largos se desplazan (marquee) en vez de cortarse |
 | 1.1.12 | — | Búsqueda: álbumes y artistas se abren; ya no se abre una canción sin querer al teclear; la búsqueda y los mixes ya no tapan Cola, Favoritos, etc.; atrás cierra la canción antes que el álbum abierto en la Biblioteca |
 | 1.1.13 | — | Editor de etiquetas: guarda en la canción correcta aunque cambie la que suena, y los cambios se ven al terminar |
+| 1.1.14 | — | Editor de etiquetas: los cambios en WAV se conservan; aviso claro en OPUS |
