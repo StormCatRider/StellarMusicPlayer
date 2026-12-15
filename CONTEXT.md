@@ -134,6 +134,7 @@
 - **Editor de etiquetas y portada** dentro del archivo (jaudiotagger con `setAndroid(true)`): título, artista, álbum, artista del álbum, género, año, pista y portada.
   - Edita una **copia en caché** y escribe el resultado encima del original (mismo archivo, mismo id de MediaStore). Espera a que Android lo vuelva a leer antes de refrescar la biblioteca, y actualiza la cola (`QueueOrder.refresh`).
   - Si la canción está sonando, `QueueOrder.withSongReleased` la suelta un momento y sigue en el mismo segundo.
+  - Formatos: MP3, FLAC, M4A, OGG y WAV. **OPUS no** (jaudiotagger no lo lee; sale un aviso).
   - Los editores de etiquetas y de letra guardan la canción con la que se abrieron (antes, si empezaba otra, se escribía en la otra).
 
 ### Estadísticas y Wrapped
