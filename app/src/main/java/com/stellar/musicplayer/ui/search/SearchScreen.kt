@@ -1,15 +1,16 @@
 package com.stellar.musicplayer.ui.search
 
 import com.stellar.musicplayer.data.t
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
@@ -18,7 +19,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -43,11 +46,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.stellar.musicplayer.data.Album
 import com.stellar.musicplayer.data.Artist
 import com.stellar.musicplayer.data.MusicRepository
 import com.stellar.musicplayer.ui.PlayerViewModel
@@ -55,22 +60,48 @@ import com.stellar.musicplayer.ui.components.Artwork
 import com.stellar.musicplayer.ui.components.EmptyMessage
 import com.stellar.musicplayer.ui.components.MiniPlayer
 import com.stellar.musicplayer.ui.components.SongRow
+import com.stellar.musicplayer.ui.components.TypingGuard
+import com.stellar.musicplayer.ui.components.ignoreTapsWhileTyping
+import com.stellar.musicplayer.ui.components.rememberEdgeSwipe
+import com.stellar.musicplayer.ui.components.rememberKeyboardOpen
+import com.stellar.musicplayer.ui.library.AlbumCard
+import com.stellar.musicplayer.ui.library.AlbumDetail
+import com.stellar.musicplayer.ui.library.ArtistDetail
 import java.text.Normalizer
 
 /** Quita acentos y mayúsculas para buscar "cancion" y encontrar "Canción". */
 private fun norm(s: String): String =
     Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "")
 
-/** Búsqueda global: canciones, álbumes y artistas (sin acentos ni mayúsculas). */
+/**
+ * Búsqueda global: canciones, álbumes y artistas (sin acentos ni mayúsculas).
+ * Álbumes y artistas se abren aquí mismo; atrás regresa a los resultados.
+ * [isTop]: false si hay otra capa encima (canción, coche), para no robarle el botón atrás.
+ */
 @Composable
-fun SearchScreen(vm: PlayerViewModel, onBack: () -> Unit, onOpenPlayer: () -> Unit) {
+fun SearchScreen(vm: PlayerViewModel, isTop: Boolean, onBack: () -> Unit, onOpenPlayer: () -> Unit) {
     val lib by MusicRepository.library.collectAsState()
     val player by vm.state.collectAsState()
     var query by rememberSaveable { mutableStateOf("") }
+    var openAlbum by rememberSaveable { mutableStateOf<Long?>(null) }
+    var openArtist by rememberSaveable { mutableStateOf<String?>(null) }
+    val guard = remember { TypingGuard(initialMs = 800) }
+    val listState = rememberLazyListState()
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    // Solo al abrir: si se regresa a una búsqueda ya hecha, no sacar el teclado
+    LaunchedEffect(Unit) { if (query.isEmpty()) runCatching { focus.requestFocus() } }
 
     val q = remember(query) { norm(query.trim()) }
+    // Al cambiar el texto, volver arriba (si no, la lista se queda a la mitad)
+    var scrolledFor by rememberSaveable { mutableStateOf("") }
+    LaunchedEffect(q) {
+        if (q != scrolledFor) {
+            scrolledFor = q
+            listState.scrollToItem(0)
+        }
+    }
     val words = remember(q) { q.split(' ').filter { it.isNotBlank() } }
     fun matches(text: String) = words.isNotEmpty() && words.all { norm(text).contains(it) }
 
@@ -85,74 +116,120 @@ fun SearchScreen(vm: PlayerViewModel, onBack: () -> Unit, onOpenPlayer: () -> Un
         if (words.isEmpty()) emptyList() else lib.artists.filter { matches(it.name) }.take(20)
     }
 
+    // Detalle abierto desde los resultados (el álbum puede abrirse desde el artista)
+    val album = openAlbum?.let { id -> lib.albums.firstOrNull { it.id == id } }
+    val artist = openArtist?.let { name -> lib.artists.firstOrNull { it.name == name } }
+    val closeDetail: () -> Unit = {
+        if (openAlbum != null) {
+            openAlbum = null
+        } else {
+            openArtist = null
+        }
+    }
+    BackHandler(enabled = isTop && (album != null || artist != null)) { closeDetail() }
+
+    val hideKeyboard = { focusManager.clearFocus(); keyboard?.hide(); Unit }
+    val keyboardOpen = rememberKeyboardOpen()
+
     Column(
         Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .systemBarsPadding()
+            .imePadding()
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(4.dp)) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, t("Back", "Volver")) }
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                placeholder = { Text(t("Song, artist or album", "Canción, artista o álbum")) },
-                leadingIcon = { Icon(Icons.Rounded.Search, null) },
-                trailingIcon = {
-                    if (query.isNotEmpty()) {
-                        IconButton(onClick = { query = "" }) { Icon(Icons.Rounded.Close, t("Clear", "Borrar")) }
-                    }
-                },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                modifier = Modifier
+        if (album != null || artist != null) {
+            Box(
+                Modifier
                     .weight(1f)
-                    .padding(end = 8.dp)
-                    .focusRequester(focus),
-            )
-        }
-
-        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 12.dp)) {
-            when {
-                words.isEmpty() -> item { EmptyMessage(t("Type to search your ${lib.songs.size} songs", "Escribe para buscar en tus ${lib.songs.size} canciones")) }
-                songs.isEmpty() && albums.isEmpty() && artists.isEmpty() ->
-                    item { EmptyMessage(t("Nothing found for \"$query\"", "No encontré nada con \"$query\"")) }
+                    .nestedScroll(rememberEdgeSwipe(onPullDownAtTop = closeDetail))
+            ) {
+                if (album != null) {
+                    AlbumDetail(album, vm, player.song?.id, closeDetail)
+                } else if (artist != null) {
+                    val artistAlbums = remember(lib, artist) {
+                        lib.albums.filter { a -> a.songs.any { it.artist == artist.name } }
+                    }
+                    ArtistDetail(artist.name, artistAlbums, artist.songs, vm, player.song?.id, closeDetail) { openAlbum = it.id }
+                }
+            }
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(4.dp)) {
+                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, t("Back", "Volver")) }
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { guard.onType(); query = it },
+                    placeholder = { Text(t("Song, artist or album", "Canción, artista o álbum")) },
+                    leadingIcon = { Icon(Icons.Rounded.Search, null) },
+                    trailingIcon = {
+                        if (query.isNotEmpty()) {
+                            IconButton(onClick = { query = "" }) { Icon(Icons.Rounded.Close, t("Clear", "Borrar")) }
+                        }
+                    },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { hideKeyboard() }),
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 8.dp)
+                        .focusRequester(focus),
+                )
             }
 
-            if (artists.isNotEmpty()) {
-                item { Section(t("Artists", "Artistas")) }
-                item {
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = 12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        items(artists, key = { it.name }) { a -> ArtistChip(a) { vm.playSongs(a.songs, shuffle = true); onOpenPlayer() } }
+            LazyColumn(
+                Modifier
+                    .weight(1f)
+                    .ignoreTapsWhileTyping(guard),
+                state = listState,
+                contentPadding = PaddingValues(bottom = 12.dp),
+            ) {
+                when {
+                    words.isEmpty() -> item { EmptyMessage(t("Type to search your ${lib.songs.size} songs", "Escribe para buscar en tus ${lib.songs.size} canciones")) }
+                    songs.isEmpty() && albums.isEmpty() && artists.isEmpty() ->
+                        item { EmptyMessage(t("Nothing found for \"$query\"", "No encontré nada con \"$query\"")) }
+                }
+
+                // Álbumes primero: así se ven aunque el teclado esté abierto
+                if (albums.isNotEmpty()) {
+                    item { Section(t("Albums", "Álbumes")) }
+                    item {
+                        LazyRow(
+                            contentPadding = PaddingValues(horizontal = 12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            items(albums, key = { it.id }) { a ->
+                                AlbumCard(a, Modifier.width(130.dp)) { hideKeyboard(); openAlbum = a.id }
+                            }
+                        }
+                    }
+                }
+                if (artists.isNotEmpty()) {
+                    item { Section(t("Artists", "Artistas")) }
+                    item {
+                        LazyRow(
+                            contentPadding = PaddingValues(horizontal = 12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            items(artists, key = { it.name }) { a -> ArtistChip(a) { hideKeyboard(); openArtist = a.name } }
+                        }
+                    }
+                }
+                if (songs.isNotEmpty()) {
+                    item { Section(t("Songs (${songs.size})", "Canciones (${songs.size})")) }
+                    itemsIndexed(songs, key = { _, s -> s.id }) { i, s ->
+                        SongRow(
+                            s, vm, isCurrent = s.id == player.song?.id,
+                            onClick = { hideKeyboard(); vm.playSongs(songs, i); onOpenPlayer() },
+                            marqueeTitle = true,
+                        )
                     }
                 }
             }
-            if (albums.isNotEmpty()) {
-                item { Section(t("Albums", "Álbumes")) }
-                item {
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = 12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        items(albums, key = { it.id }) { a -> AlbumCard(a) { vm.playSongs(a.songs); onOpenPlayer() } }
-                    }
-                }
-            }
-            if (songs.isNotEmpty()) {
-                item { Section(t("Songs (${songs.size})", "Canciones (${songs.size})")) }
-                itemsIndexed(songs, key = { _, s -> s.id }) { i, s ->
-                    SongRow(
-                        s, vm, isCurrent = s.id == player.song?.id,
-                        onClick = { vm.playSongs(songs, i); onOpenPlayer() },
-                        marqueeTitle = true,
-                    )
-                }
-            }
         }
-        MiniPlayer(vm, onOpen = onOpenPlayer)
+        // Con el teclado abierto no se muestra: quedaba justo detrás de las teclas
+        if (!keyboardOpen) {
+            Box(Modifier.ignoreTapsWhileTyping(guard)) { MiniPlayer(vm, onOpen = { hideKeyboard(); onOpenPlayer() }) }
+        }
     }
 }
 
@@ -162,23 +239,6 @@ private fun Section(title: String) {
         title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
     )
-}
-
-@Composable
-private fun AlbumCard(album: Album, onClick: () -> Unit) {
-    Column(
-        Modifier
-            .width(130.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .clickable(onClick = onClick)
-    ) {
-        Artwork(album.songs.firstOrNull(), Modifier.fillMaxWidth().aspectRatio(1f), sizePx = 256, corner = 10.dp)
-        Text(album.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
-        Text(
-            album.artist, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
 }
 
 @Composable

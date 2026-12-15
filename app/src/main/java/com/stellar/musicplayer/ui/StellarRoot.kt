@@ -46,6 +46,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -111,6 +112,11 @@ fun StellarRoot(vm: PlayerViewModel, carRequested: Boolean, onCarRequestHandled:
     /** Si la pantalla actual se abrió desde la canción, el gesto contrario regresa a la canción. */
     var returnToPlayer by rememberSaveable { mutableStateOf(false) }
     val showCar = carActive || manualCar
+    // Búsqueda y mix viven encima de Inicio: si desde la canción se va a Cola, Favoritos, etc.,
+    // se esconden (sin cerrarse) y al regresar siguen como estaban.
+    val atHome = pane == Pane.HOME
+    val searchState = rememberSaveableStateHolder()
+    val closeSearch = { showSearch = false; searchState.removeState("search") }
 
     LaunchedEffect(carRequested) {
         if (carRequested) {
@@ -129,8 +135,8 @@ fun StellarRoot(vm: PlayerViewModel, carRequested: Boolean, onCarRequestHandled:
     }
 
     BackHandler(enabled = pane != Pane.HOME) { backFromPane() }
-    BackHandler(enabled = openMix != null) { openMix = null }
-    BackHandler(enabled = showSearch) { showSearch = false }
+    BackHandler(enabled = openMix != null && atHome) { openMix = null }
+    BackHandler(enabled = showSearch && atHome) { closeSearch() }
     BackHandler(enabled = showPlayer) { showPlayer = false }
     BackHandler(enabled = showStats) { showStats = false }
     BackHandler(enabled = showSettings) { showSettings = false }
@@ -168,7 +174,7 @@ fun StellarRoot(vm: PlayerViewModel, carRequested: Boolean, onCarRequestHandled:
                         onOpenMix = { openMix = it },
                         onOpenSearch = { showSearch = true },
                     )
-                    Pane.LIBRARY -> LibraryScreen(vm, onBack = toHome, onOpenPlayer = openPlayer)
+                    Pane.LIBRARY -> LibraryScreen(vm, isTop = !showPlayer && !showCar, onBack = toHome, onOpenPlayer = openPlayer)
                     Pane.SOUND -> Box(Modifier.nestedScroll(rememberEdgeSwipe(onPushUpAtBottom = toHome))) {
                         SoundScreen(vm, onBack = toHome, onOpenPlayer = openPlayer)
                     }
@@ -181,11 +187,13 @@ fun StellarRoot(vm: PlayerViewModel, carRequested: Boolean, onCarRequestHandled:
                 }
             }
 
-            Overlay(openMix != null, slideInHorizontally { it } + fadeIn(), slideOutHorizontally { it } + fadeOut()) {
+            Overlay(openMix != null && atHome, slideInHorizontally { it } + fadeIn(), slideOutHorizontally { it } + fadeOut()) {
                 openMix?.let { mix -> MixScreen(mix, vm, onBack = { openMix = null }, onOpenPlayer = openPlayer) }
             }
-            Overlay(showSearch, slideInHorizontally { it } + fadeIn(), slideOutHorizontally { it } + fadeOut()) {
-                SearchScreen(vm, onBack = { showSearch = false }, onOpenPlayer = openPlayer)
+            Overlay(showSearch && atHome, slideInHorizontally { it } + fadeIn(), slideOutHorizontally { it } + fadeOut()) {
+                searchState.SaveableStateProvider("search") {
+                    SearchScreen(vm, isTop = atHome && !showPlayer && !showCar, onBack = closeSearch, onOpenPlayer = openPlayer)
+                }
             }
             Overlay(showPlayer, slideInVertically { it }, slideOutVertically { it }) {
                 PlayerScreen(

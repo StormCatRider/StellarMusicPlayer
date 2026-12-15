@@ -1,7 +1,7 @@
 # CONTEXT.md — Stellar Music Player
 
 > **Para chats nuevos:** adjunta este archivo al inicio para continuar el proyecto sin repetir todo.
-> Última actualización: 1 dic 2026 · PR #14 y #15 con merge · Rama `feature/adaptativa-tonos` (Adaptativa + Tonos, color de bordes).
+> Última actualización: 15 dic 2026 · PR #14 y #15 con merge · Rama `feature/adaptativa-tonos` (Adaptativa + Tonos, color de bordes).
 
 ---
 
@@ -72,7 +72,8 @@
   - El botón de ecualizador en la barra abre Sonido.
   - Si una pantalla se abrió desde la canción, el gesto contrario o el botón atrás **regresa a la canción** (`returnToPlayer` en `StellarRoot`).
   - **Las canciones se cambian solo con los botones** ⏮ ⏭.
-- **Otras capas:** MixScreen, Estadísticas, Ajustes, Wrapped y Modo coche. El botón atrás cierra primero la capa que está encima.
+- **Búsqueda y mix** solo se ven sobre Inicio: si desde la canción se va a otra pantalla de la cruz, se esconden y al regresar siguen como estaban (`atHome` y `rememberSaveableStateHolder` en `StellarRoot`).
+- **Otras capas:** MixScreen, Estadísticas, Ajustes, Wrapped y Modo coche. El botón atrás cierra primero la capa que está encima (las pantallas con su propio `BackHandler` reciben `isTop`, porque se registran después que los de `StellarRoot` y les ganarían).
 
 ## 5. Funciones
 
@@ -106,6 +107,8 @@
 
 ### Inicio, mixes y gustos
 - **Búsqueda (v1.7):** botón 🔍 en Inicio → `ui/search/SearchScreen.kt` (capa). Busca en canciones, álbumes y artistas, sin acentos ni mayúsculas, por todas las palabras.
+  - Orden: álbumes, artistas, canciones. Tocar un álbum o artista **abre su página** ahí mismo (reusa `AlbumDetail`/`ArtistDetail` de la Biblioteca); solo las canciones reproducen. En la búsqueda de la Biblioteca, la pestaña Canciones también muestra los álbumes que coinciden.
+  - **Contra toques accidentales** (`ui/components/Typing.kt`): `imePadding()`, el mini reproductor se oculta con el teclado abierto y `TypingGuard` ignora toques en los resultados hasta 0.5 s después de teclear.
 - **Inicio:**
   - Botón grande de **Aleatorio** y accesos rápidos.
   - **Daily Mix**, Escuchado recientemente y Agregados recientemente.
@@ -334,3 +337,4 @@ app/src/main/java/com/stellar/musicplayer/
 | (pendiente) | — | Adaptativa + Tonos combinables en el fondo; color de bordes elegible en Adaptativa |
 | (pendiente) | — | Portadas oscuras y metálicas (negro real, gris real, metal cepillado automático); gato en el vinilo como portada por defecto; sin Releases automáticos; textos sin alusiones a otros productos; tonos más notorios en Adaptativa |
 | 1.1.11 | — | Búsqueda: títulos largos se desplazan (marquee) en vez de cortarse |
+| 1.1.12 | — | Búsqueda: álbumes y artistas se abren; ya no se abre una canción sin querer al teclear; la búsqueda y los mixes ya no tapan Cola, Favoritos, etc.; atrás cierra la canción antes que el álbum abierto en la Biblioteca |
