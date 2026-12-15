@@ -110,7 +110,7 @@ fun rememberAdaptiveLight(song: Song?): AdaptiveLight {
     val sampling = settings.adaptiveSampling
     val level = settings.colorVividness
 
-    LaunchedEffect(active, song?.id, zones, sampling, isDark, level, primary, secondary) {
+    LaunchedEffect(active, song?.id, zones, sampling, isDark, level, primary, secondary, ArtworkLoader.version) {
         if (!active) return@LaunchedEffect
         val raw: AdaptiveData? = song?.let { s ->
             AdaptiveColors.cached(s, zones, sampling) ?: ArtworkLoader.load(context, s, 512)?.let { bmp ->

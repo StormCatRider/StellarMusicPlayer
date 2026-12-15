@@ -68,6 +68,15 @@ object AdaptiveColors {
         return data
     }
 
+    /** Olvida los colores guardados de una canción (cuando cambia su portada). */
+    fun forget(song: Song) {
+        memory.evictAll()
+        if (!::prefs.isInitialized) return
+        val edit = prefs.edit()
+        prefs.all.keys.filter { it.split(':').getOrNull(1) == song.id.toString() }.forEach { edit.remove(it) }
+        edit.apply()
+    }
+
     // ───────────────────────── Análisis ─────────────────────────
 
     fun analyze(src: Bitmap, zones: Int, sampling: String): AdaptiveData {

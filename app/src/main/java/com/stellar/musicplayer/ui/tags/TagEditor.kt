@@ -56,21 +56,28 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.stellar.musicplayer.data.AdaptiveColors
 import com.stellar.musicplayer.data.ArtworkLoader
 import com.stellar.musicplayer.data.LyricsLoader
 import com.stellar.musicplayer.data.MusicRepository
 import com.stellar.musicplayer.data.Song
+import com.stellar.musicplayer.playback.QueueOrder
 import com.stellar.musicplayer.ui.components.Artwork
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.jaudiotagger.audio.AudioFileIO
 import org.jaudiotagger.tag.FieldKey
 import org.jaudiotagger.tag.TagOptionSingleton
 import org.jaudiotagger.tag.images.AndroidArtwork
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.IOException
+import java.io.RandomAccessFile
+import kotlin.coroutines.resume
 
 data class TagEdit(
     val title: String,
@@ -85,37 +92,102 @@ data class TagEdit(
     val removeArtwork: Boolean,
 )
 
-/** Escribe las etiquetas dentro del archivo (FLAC, MP3, M4A, OGG...). */
+/**
+ * Escribe las etiquetas dentro del archivo (FLAC, MP3, M4A, OGG...).
+ *
+ * Se edita una copia en la caché y el resultado se escribe encima del archivo original. Así el
+ * archivo sigue siendo el mismo para Android: si se reemplaza por otro (lo que hace jaudiotagger
+ * cuando las etiquetas no caben), MediaStore puede darle un id nuevo y la cola pierde la canción.
+ */
 object TagWriter {
     suspend fun write(context: Context, song: Song, edit: TagEdit): Result<Unit> = withContext(Dispatchers.IO) {
-        runCatching {
-            TagOptionSingleton.getInstance().setAndroid(true)
-            val file = File(song.path)
-            val audio = AudioFileIO.read(file)
-            val tag = audio.tagOrCreateAndSetDefault
-            fun put(key: FieldKey, value: String) {
-                if (value.isBlank()) runCatching { tag.deleteField(key) } else tag.setField(key, value.trim())
+        val ext = "." + song.path.substringAfterLast('.', "")
+        var work: File? = null
+        var backup: File? = null
+        val result = runCatching {
+            val original = File(song.path)
+            val copy = File.createTempFile("tags", ext, context.cacheDir).also { work = it }
+            original.copyTo(copy, overwrite = true)
+            applyEdit(copy, edit)
+            // Comprobar que de verdad quedó escrito antes de tocar el original
+            val written = AudioFileIO.read(copy).tag?.getFirst(FieldKey.TITLE).orEmpty().trim()
+            if (edit.title.isNotBlank() && written != edit.title.trim()) {
+                throw IOException(t("the file didn't accept the changes", "el archivo no aceptó los cambios"))
             }
-            put(FieldKey.TITLE, edit.title)
-            put(FieldKey.ARTIST, edit.artist)
-            put(FieldKey.ALBUM, edit.album)
-            put(FieldKey.ALBUM_ARTIST, edit.albumArtist)
-            put(FieldKey.GENRE, edit.genre)
-            put(FieldKey.YEAR, edit.year)
-            put(FieldKey.TRACK, edit.track)
-            if (edit.removeArtwork) {
-                tag.deleteArtworkField()
-            } else if (edit.artwork != null) {
-                tag.deleteArtworkField()
-                val art = AndroidArtwork()
-                art.binaryData = edit.artwork
-                art.mimeType = "image/jpeg"
-                art.pictureType = 3 // portada frontal
-                tag.setField(art)
+            if (original.usableSpace < copy.length() - original.length() + 1_000_000) {
+                throw IOException(t("not enough storage", "no hay espacio suficiente"))
             }
-            audio.commit()
-            MediaScannerConnection.scanFile(context, arrayOf(song.path), null, null)
-            Unit
+            val safe = File.createTempFile("tags_backup", ext, context.cacheDir).also { backup = it }
+            original.copyTo(safe, overwrite = true)
+
+            // Si la canción está sonando, se suelta un momento para no mover el audio mientras se lee
+            QueueOrder.withSongReleased(song.id) {
+                withContext(Dispatchers.IO) {
+                    try {
+                        overwrite(copy, original)
+                    } catch (e: Exception) {
+                        runCatching { overwrite(safe, original) } // dejarla como estaba
+                        throw e
+                    }
+                }
+            }
+        }
+        work?.delete()
+        backup?.delete()
+        result
+    }
+
+    private fun applyEdit(file: File, edit: TagEdit) {
+        TagOptionSingleton.getInstance().setAndroid(true)
+        val audio = AudioFileIO.read(file)
+        val tag = audio.tagOrCreateAndSetDefault
+        fun put(key: FieldKey, value: String) {
+            if (value.isBlank()) runCatching { tag.deleteField(key) } else tag.setField(key, value.trim())
+        }
+        put(FieldKey.TITLE, edit.title)
+        put(FieldKey.ARTIST, edit.artist)
+        put(FieldKey.ALBUM, edit.album)
+        put(FieldKey.ALBUM_ARTIST, edit.albumArtist)
+        put(FieldKey.GENRE, edit.genre)
+        put(FieldKey.YEAR, edit.year)
+        put(FieldKey.TRACK, edit.track)
+        if (edit.removeArtwork) {
+            tag.deleteArtworkField()
+        } else if (edit.artwork != null) {
+            tag.deleteArtworkField()
+            val art = AndroidArtwork()
+            art.binaryData = edit.artwork
+            art.mimeType = "image/jpeg"
+            art.pictureType = 3 // portada frontal
+            tag.setField(art)
+        }
+        audio.commit()
+    }
+
+    /** Copia el contenido de [from] dentro de [to] sin crear un archivo nuevo. */
+    private fun overwrite(from: File, to: File) {
+        RandomAccessFile(to, "rw").use { out ->
+            from.inputStream().use { input ->
+                val buffer = ByteArray(256 * 1024)
+                while (true) {
+                    val n = input.read(buffer)
+                    if (n < 0) break
+                    out.write(buffer, 0, n)
+                }
+            }
+            out.setLength(from.length())
+            out.fd.sync()
+        }
+    }
+
+    /** Pide a Android que vuelva a leer el archivo y espera a que termine (máx. 15 s). */
+    suspend fun rescan(context: Context, path: String) {
+        withTimeoutOrNull(15_000) {
+            suspendCancellableCoroutine<Unit> { cont ->
+                MediaScannerConnection.scanFile(context.applicationContext, arrayOf(path), null) { _, _ ->
+                    if (cont.isActive) cont.resume(Unit)
+                }
+            }
         }
     }
 
@@ -167,28 +239,39 @@ fun TagEditorDialog(song: Song, onDismiss: () -> Unit) {
         }
         saving = true
         scope.launch {
-            val result = TagWriter.write(
-                context, song,
-                TagEdit(title, artist, album, albumArtist, genre, year, track, newArt, removeArt),
-            )
-            if (result.isSuccess) {
-                delay(1200) // dar tiempo a que Android vuelva a leer el archivo
-                ArtworkLoader.clear()
-                MusicRepository.scan()
-                Toast.makeText(context, t("Tags saved", "Etiquetas guardadas"), Toast.LENGTH_SHORT).show()
-                onDismiss()
-            } else {
+            // NonCancellable: aunque se cierre la pantalla, no se queda a medias
+            withContext(NonCancellable) {
+                val edit = TagEdit(title, artist, album, albumArtist, genre, year, track, newArt, removeArt)
+                val error = TagWriter.write(context, song, edit).exceptionOrNull()
+                val message = if (error == null) {
+                    TagWriter.rescan(context, song.path)
+                    MusicRepository.scan()
+                    if (edit.artwork != null || edit.removeArtwork) AdaptiveColors.forget(song)
+                    ArtworkLoader.clear()
+                    val updated = MusicRepository.songByPath(song.path)
+                    if (updated != null) QueueOrder.refresh(updated)
+                    fun same(wanted: String, now: String?) = wanted.isBlank() || wanted.trim() == now?.trim()
+                    if (same(edit.title, updated?.title) && same(edit.artist, updated?.artist) && same(edit.album, updated?.album)) {
+                        t("Tags saved", "Etiquetas guardadas")
+                    } else {
+                        t(
+                            "Saved in the file, but Android still shows the old data",
+                            "Se guardó en el archivo, pero Android sigue mostrando los datos anteriores",
+                        )
+                    }
+                } else {
+                    t("Couldn't save: ", "No se pudo guardar: ") + (error.message ?: t("unsupported format", "formato no compatible"))
+                }
+                Toast.makeText(context, message, Toast.LENGTH_LONG).show()
                 saving = false
-                Toast.makeText(
-                    context,
-                    t("Couldn't save: ", "No se pudo guardar: ") + (result.exceptionOrNull()?.message ?: t("unsupported format", "formato no compatible")),
-                    Toast.LENGTH_LONG,
-                ).show()
+                if (error == null) onDismiss()
             }
         }
     }
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    val dismiss = { if (!saving) onDismiss() }
+
+    Dialog(onDismissRequest = dismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Column(
             Modifier
                 .fillMaxSize()
@@ -196,7 +279,7 @@ fun TagEditorDialog(song: Song, onDismiss: () -> Unit) {
                 .systemBarsPadding()
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(4.dp)) {
-                IconButton(onClick = onDismiss) { Icon(Icons.Rounded.Close, t("Close", "Cerrar")) }
+                IconButton(onClick = dismiss, enabled = !saving) { Icon(Icons.Rounded.Close, t("Close", "Cerrar")) }
                 Text(
                     t("Edit tags", "Editar etiquetas"), style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f),

@@ -144,8 +144,9 @@ fun PlayerScreen(
 
     var showLyrics by rememberSaveable { mutableStateOf(false) }
     var playlistDialog by remember { mutableStateOf(false) }
-    var lyricsEditor by remember { mutableStateOf(false) }
-    var tagEditor by remember { mutableStateOf(false) }
+    // Guardan la canción con la que se abrieron: si termina y empieza otra, se sigue editando la misma
+    var lyricsEditor by remember { mutableStateOf<Song?>(null) }
+    var tagEditor by remember { mutableStateOf<Song?>(null) }
     var menu by remember { mutableStateOf(false) }
     var lyricsReload by remember { mutableIntStateOf(0) }
 
@@ -195,12 +196,12 @@ fun PlayerScreen(
                         DropdownMenuItem(
                             text = { Text(t("Add or edit lyrics", "Agregar o editar letra")) },
                             leadingIcon = { Icon(Icons.Rounded.Lyrics, null) },
-                            onClick = { menu = false; lyricsEditor = true },
+                            onClick = { menu = false; lyricsEditor = song },
                         )
                         DropdownMenuItem(
                             text = { Text(t("Edit tags and cover", "Editar etiquetas y portada")) },
                             leadingIcon = { Icon(Icons.Rounded.Edit, null) },
-                            onClick = { menu = false; tagEditor = true },
+                            onClick = { menu = false; tagEditor = song },
                         )
                         DropdownMenuItem(
                             text = { Text(t("Add to playlist", "Añadir a playlist")) },
@@ -234,7 +235,7 @@ fun PlayerScreen(
                         LyricsView(
                             song, state.positionMs, lyricsReload,
                             onSeek = vm::seekTo,
-                            onAdd = { lyricsEditor = true },
+                            onAdd = { lyricsEditor = song },
                         )
                     } else {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -381,20 +382,20 @@ fun PlayerScreen(
 
     if (song != null) {
         if (playlistDialog) AddToPlaylistDialog(listOf(song)) { playlistDialog = false }
-        if (lyricsEditor) {
-            LyricsEditorDialog(
-                song = song,
-                vm = vm,
-                onDismiss = { lyricsEditor = false },
-                onSaved = {
-                    lyricsEditor = false
-                    lyricsReload++
-                    showLyrics = true
-                },
-            )
-        }
-        if (tagEditor) TagEditorDialog(song) { tagEditor = false }
     }
+    lyricsEditor?.let { editing ->
+        LyricsEditorDialog(
+            song = editing,
+            vm = vm,
+            onDismiss = { lyricsEditor = null },
+            onSaved = {
+                lyricsEditor = null
+                lyricsReload++
+                showLyrics = true
+            },
+        )
+    }
+    tagEditor?.let { editing -> TagEditorDialog(editing) { tagEditor = null } }
 }
 
 /**

@@ -6,6 +6,9 @@ import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
 import android.util.LruCache
 import android.util.Size
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
@@ -15,6 +18,10 @@ object ArtworkLoader {
     private val cache = object : LruCache<String, Bitmap>((Runtime.getRuntime().maxMemory() / 1024 / 8).toInt()) {
         override fun sizeOf(key: String, value: Bitmap) = value.byteCount / 1024
     }
+    /** Sube al vaciar la caché, para que las portadas en pantalla se vuelvan a cargar. */
+    var version by mutableIntStateOf(0)
+        private set
+
     private val missing: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
     private fun key(song: Song, size: Int) = "${song.albumId}:${song.id}:$size"
@@ -52,5 +59,6 @@ object ArtworkLoader {
     fun clear() {
         cache.evictAll()
         missing.clear()
+        version++
     }
 }
