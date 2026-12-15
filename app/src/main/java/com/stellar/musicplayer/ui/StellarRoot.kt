@@ -174,7 +174,7 @@ fun StellarRoot(vm: PlayerViewModel, carRequested: Boolean, onCarRequestHandled:
                         onOpenMix = { openMix = it },
                         onOpenSearch = { showSearch = true },
                     )
-                    Pane.LIBRARY -> LibraryScreen(vm, onBack = toHome, onOpenPlayer = openPlayer)
+                    Pane.LIBRARY -> LibraryScreen(vm, isTop = !showPlayer && !showCar, onBack = toHome, onOpenPlayer = openPlayer)
                     Pane.SOUND -> Box(Modifier.nestedScroll(rememberEdgeSwipe(onPushUpAtBottom = toHome))) {
                         SoundScreen(vm, onBack = toHome, onOpenPlayer = openPlayer)
                     }

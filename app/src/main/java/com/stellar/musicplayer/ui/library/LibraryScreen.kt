@@ -99,8 +99,9 @@ private sealed interface LibDest {
 
 private val tabs = listOf(t("Songs", "Canciones"), t("Albums", "Álbumes"), t("Artists", "Artistas"), t("Genres", "Géneros"), t("Folders", "Carpetas"), "Playlists")
 
+/** [isTop]: false si hay otra capa encima (canción, coche), para no robarle el botón atrás. */
 @Composable
-fun LibraryScreen(vm: PlayerViewModel, onBack: () -> Unit, onOpenPlayer: () -> Unit = onBack) {
+fun LibraryScreen(vm: PlayerViewModel, isTop: Boolean, onBack: () -> Unit, onOpenPlayer: () -> Unit = onBack) {
     val lib by MusicRepository.library.collectAsState()
     val playerState by vm.state.collectAsState()
     val stack = remember { mutableStateListOf<LibDest>() }
@@ -111,7 +112,7 @@ fun LibraryScreen(vm: PlayerViewModel, onBack: () -> Unit, onOpenPlayer: () -> U
     val guard = remember { TypingGuard() }
     val keyboardOpen = rememberKeyboardOpen()
 
-    BackHandler(enabled = stack.isNotEmpty()) { stack.removeAt(stack.lastIndex) }
+    BackHandler(enabled = isTop && stack.isNotEmpty()) { stack.removeAt(stack.lastIndex) }
 
     // Bajar el dedo estando hasta arriba = regresar (como el Walkman)
     val edgeSwipe = rememberEdgeSwipe(onPullDownAtTop = {
