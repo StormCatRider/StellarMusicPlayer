@@ -185,7 +185,7 @@ fun StellarRoot(vm: PlayerViewModel, carRequested: Boolean, onCarRequestHandled:
                 openMix?.let { mix -> MixScreen(mix, vm, onBack = { openMix = null }, onOpenPlayer = openPlayer) }
             }
             Overlay(showSearch, slideInHorizontally { it } + fadeIn(), slideOutHorizontally { it } + fadeOut()) {
-                SearchScreen(vm, onBack = { showSearch = false }, onOpenPlayer = openPlayer)
+                SearchScreen(vm, isTop = !showPlayer && !showCar, onBack = { showSearch = false }, onOpenPlayer = openPlayer)
             }
             Overlay(showPlayer, slideInVertically { it }, slideOutVertically { it }) {
                 PlayerScreen(

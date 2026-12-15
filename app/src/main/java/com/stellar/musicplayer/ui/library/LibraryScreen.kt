@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
@@ -64,6 +65,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -80,7 +82,10 @@ import com.stellar.musicplayer.ui.components.MiniPlayer
 import com.stellar.musicplayer.ui.components.PlayShuffleRow
 import com.stellar.musicplayer.ui.components.ScreenHeader
 import com.stellar.musicplayer.ui.components.SongRow
+import com.stellar.musicplayer.ui.components.TypingGuard
+import com.stellar.musicplayer.ui.components.ignoreTapsWhileTyping
 import com.stellar.musicplayer.ui.components.rememberEdgeSwipe
+import com.stellar.musicplayer.ui.components.rememberKeyboardOpen
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import kotlinx.coroutines.launch
 
@@ -103,6 +108,8 @@ fun LibraryScreen(vm: PlayerViewModel, onBack: () -> Unit, onOpenPlayer: () -> U
     var query by rememberSaveable { mutableStateOf("") }
     var searching by rememberSaveable { mutableStateOf(false) }
     val currentId = playerState.song?.id
+    val guard = remember { TypingGuard() }
+    val keyboardOpen = rememberKeyboardOpen()
 
     BackHandler(enabled = stack.isNotEmpty()) { stack.removeAt(stack.lastIndex) }
 
@@ -116,6 +123,7 @@ fun LibraryScreen(vm: PlayerViewModel, onBack: () -> Unit, onOpenPlayer: () -> U
             .fillMaxSize()
             .nestedScroll(edgeSwipe)
             .systemBarsPadding()
+            .imePadding()
     ) {
         val dest = stack.lastOrNull()
         if (dest == null) {
@@ -133,7 +141,7 @@ fun LibraryScreen(vm: PlayerViewModel, onBack: () -> Unit, onOpenPlayer: () -> U
             if (searching) {
                 OutlinedTextField(
                     value = query,
-                    onValueChange = { query = it },
+                    onValueChange = { guard.onType(); query = it },
                     placeholder = { Text(t("Search song, artist, album…", "Buscar canción, artista, álbum…")) },
                     singleLine = true,
                     modifier = Modifier
@@ -145,13 +153,21 @@ fun LibraryScreen(vm: PlayerViewModel, onBack: () -> Unit, onOpenPlayer: () -> U
                 tabs.forEachIndexed { i, t -> Tab(selected = tab == i, onClick = { tab = i }, text = { Text(t) }) }
             }
             val q = query.trim().lowercase()
-            Box(Modifier.weight(1f)) {
+            Box(
+                Modifier
+                    .weight(1f)
+                    .ignoreTapsWhileTyping(guard)
+            ) {
                 when (tab) {
                     0 -> {
                         val songs = if (q.isEmpty()) lib.songs else lib.songs.filter {
                             it.title.lowercase().contains(q) || it.artist.lowercase().contains(q) || it.album.lowercase().contains(q)
                         }
-                        SongList(songs, vm, currentId)
+                        // Al buscar, los álbumes que coinciden salen arriba de las canciones
+                        val albums = if (q.isEmpty()) emptyList() else lib.albums.filter {
+                            it.title.lowercase().contains(q) || it.artist.lowercase().contains(q)
+                        }
+                        SongList(songs, vm, currentId, albums) { stack += LibDest.AlbumD(it.id) }
                     }
                     1 -> AlbumGrid(
                         lib.albums.filter { q.isEmpty() || it.title.lowercase().contains(q) || it.artist.lowercase().contains(q) }
@@ -196,22 +212,42 @@ fun LibraryScreen(vm: PlayerViewModel, onBack: () -> Unit, onOpenPlayer: () -> U
                 }
             }
         }
-        MiniPlayer(vm, onOpen = onOpenPlayer)
+        // Con el teclado abierto no se muestra: quedaba justo detrás de las teclas
+        if (!keyboardOpen) MiniPlayer(vm, onOpen = onOpenPlayer)
     }
 }
 
 // ---------------- Listas ----------------
 
 @Composable
-private fun SongList(songs: List<Song>, vm: PlayerViewModel, currentId: Long?) {
-    if (songs.isEmpty()) {
+private fun SongList(
+    songs: List<Song>,
+    vm: PlayerViewModel,
+    currentId: Long?,
+    albums: List<Album> = emptyList(),
+    onAlbum: (Album) -> Unit = {},
+) {
+    if (songs.isEmpty() && albums.isEmpty()) {
         EmptyMessage(t("No songs", "No hay canciones"))
         return
     }
+    val focusManager = LocalFocusManager.current
     LazyColumn(Modifier.fillMaxSize()) {
-        item { PlayShuffleRow({ vm.playSongs(songs) }, { vm.playSongs(songs, shuffle = true) }) }
+        if (albums.isNotEmpty()) {
+            item {
+                Text(t("Albums", "Álbumes"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(16.dp, 8.dp))
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    items(albums, key = { it.id }) { a -> AlbumCard(a, Modifier.width(130.dp)) { onAlbum(a) } }
+                }
+            }
+        }
+        if (songs.isNotEmpty()) item { PlayShuffleRow({ vm.playSongs(songs) }, { vm.playSongs(songs, shuffle = true) }) }
         itemsIndexed(songs, key = { _, s -> s.id }) { i, s ->
-            SongRow(s, vm, isCurrent = s.id == currentId, onClick = { vm.playSongs(songs, i) })
+            // clearFocus: cierra el teclado si se estaba buscando, para ver el mini reproductor
+            SongRow(s, vm, isCurrent = s.id == currentId, onClick = { focusManager.clearFocus(); vm.playSongs(songs, i) })
         }
     }
 }
@@ -269,7 +305,7 @@ private fun AlbumGrid(albums: List<Album>, onClick: (Album) -> Unit) {
 }
 
 @Composable
-private fun AlbumCard(album: Album, modifier: Modifier = Modifier, onClick: () -> Unit) {
+internal fun AlbumCard(album: Album, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Column(
         modifier
             .clip(RoundedCornerShape(10.dp))
@@ -297,7 +333,7 @@ private fun AlbumCard(album: Album, modifier: Modifier = Modifier, onClick: () -
 // ---------------- Detalles ----------------
 
 @Composable
-private fun AlbumDetail(album: Album, vm: PlayerViewModel, currentId: Long?, onBack: () -> Unit) {
+internal fun AlbumDetail(album: Album, vm: PlayerViewModel, currentId: Long?, onBack: () -> Unit) {
     LazyColumn(Modifier.fillMaxSize()) {
         item { ScreenHeader(album.title, album.artist, Icons.Rounded.KeyboardArrowDown, onBack) }
         item {
@@ -333,7 +369,7 @@ private fun AlbumDetail(album: Album, vm: PlayerViewModel, currentId: Long?, onB
 }
 
 @Composable
-private fun ArtistDetail(
+internal fun ArtistDetail(
     name: String,
     albums: List<Album>,
     songs: List<Song>,

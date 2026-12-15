@@ -14,7 +14,7 @@ android {
         targetSdk = 35
         // Versión de la app: se sube en cada cambio. Es la que se pone al publicar en GitHub (vX.Y.Z).
         // El número interno sale solo de la versión (1.1.10 → 10110), así Android acepta la actualización.
-        val appVersion = "1.1.11"
+        val appVersion = "1.1.12"
         val (vMajor, vMinor, vPatch) = appVersion.split(".").map { it.toInt() }
         versionName = appVersion
         versionCode = vMajor * 10000 + vMinor * 100 + vPatch
