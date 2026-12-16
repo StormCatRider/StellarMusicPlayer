@@ -1,7 +1,7 @@
 # CONTEXT.md — Stellar Music Player
 
 > **Para chats nuevos:** adjunta este archivo al inicio para continuar el proyecto sin repetir todo.
-> Última actualización: 15 dic 2026 · PR #14 y #15 con merge · Rama `feature/adaptativa-tonos` (Adaptativa + Tonos, color de bordes).
+> Última actualización: 15 dic 2026 · v1.1.17 (PR #25, rama `varias-playlists`). Hasta el PR #24 (v1.1.16) ya está en `main`.
 
 ---
 
@@ -12,7 +12,7 @@
 - No es para Play Store: se instala directo en su **Pixel**. Por eso se permite `MANAGE_EXTERNAL_STORAGE`.
 - Repositorio: **https://github.com/StormCatRider/StellarMusicPlayer** (público).
 - Mascota y marca: **gatos**. El usuario usa gatos en todas sus apps (Moon Cat Launcher, Gym Cat…).
-- Idioma de la UI: **español**.
+- Idioma de la UI: **español e inglés** (por defecto, el del teléfono).
 
 ## 2. Stack y compilación
 
@@ -45,6 +45,8 @@
 - Abre un **PR** con la API REST: `gh api repos/StormCatRider/StellarMusicPlayer/pulls ...`. GraphQL / `gh pr create` no funcionan.
 - El usuario hace merge y luego **Git → Pull** en `main` en Android Studio.
 - Los commits llevan la atribución de Claude.
+- **Releases:** tag `vX.Y.Z` y título `Stellar Music Player vX.Y.Z`. Claude escribe la nota cuando el usuario la pide: en español, para quien usa la app (novedades y correcciones, sin detalles técnicos).
+- **Rama `archivo`:** independiente de `main` (sin el código; **no se le hace merge**). Guarda recursos que ya no se usan, con su README. Al reemplazar un logo, el anterior va ahí. Por ahora: `iconos/notificacion/ic_stat_stellar_v1.1.15.xml` (gato con audífonos).
 - **Cómo prefiere trabajar el usuario:**
   - Respuestas en español.
   - Le gustan las **preguntas de opción múltiple** antes de construir algo grande.
@@ -304,7 +306,7 @@ app/src/main/java/com/stellar/musicplayer/
 - `drawable-nodpi/ic_fg_<tema>.png`, `logo_<tema>.png` y `mipmap-anydpi-v26/ic_launcher_<tema>.xml`: los 13 logos por tema.
 - `drawable-nodpi/stellar_vinyl_cat.png`: gato blanco dormido sobre un vinilo. Se usa en la bienvenida, el widget y el Wrapped.
 - `drawable-nodpi/stellar_sleeping_cat.png`: gatito recortado, para el vinilo en pausa.
-- `drawable/ic_stat_stellar.xml`: orejas de gato sobre barras de ecualizador (notificación). Android lo pinta de un solo color: cualquier detalle va como hueco.
+- `drawable/ic_stat_stellar.xml`: orejas de gato sobre barras de ecualizador (notificación). Android lo pinta de un solo color: cualquier detalle va como hueco. El anterior (gato con audífonos) está en la rama `archivo`.
 
 ## 8. Limitaciones conocidas
 
@@ -320,6 +322,7 @@ app/src/main/java/com/stellar/musicplayer/
 - La cola no se desplaza sola al arrastrar cerca del borde de la pantalla.
 - La pila de navegación de la Biblioteca se pierde al rotar la pantalla.
 - **Falta probar en el Pixel:** Android Auto, bit-perfect con DAC, editor de etiquetas en distintos formatos y modo coche real.
+- **De 1.1.16 y 1.1.17 también falta probar en teléfono:** gestos que empiezan sobre las barras nuevas, forma del sonido con FLAC Hi-Res y canciones largas, luz de los bordes en pantallas cuadradas (Android 10/11 y 12+) y marcar varias playlists con el teclado abierto. Si un teléfono con Android 12+ reporta mal su esquina, la idea es un ajuste para forzar esquinas rectas.
 
 ## 9. Ideas pendientes
 
@@ -335,6 +338,8 @@ app/src/main/java/com/stellar/musicplayer/
 
 ## 10. Historial de versiones
 
+> Los números 1.2 a 1.7 fueron internos: en GitHub esas versiones salieron como v1.1.1 (#5), v1.1.2 (#6), v1.1.3 (#10) y v1.1.4 (#12). Desde 1.1.5 el número de la tabla es el del release.
+
 | Versión | PR | Qué entró |
 |---|---|---|
 | 1.0 | #1 | App base: cruz Walkman, biblioteca, EQ, temas, widget, Android Auto, letras .lrc |
@@ -347,14 +352,15 @@ app/src/main/java/com/stellar/musicplayer/
 | 1.6 | #10 | Widget compacto, botones de widget confiables, nombre correcto en el launcher |
 | 1.7 | #12 | Búsqueda en Inicio; controles de sincronizar letras arriba |
 | 1.1.5 (antes "1.8") | #13 | Intensidad del color: Sobrio / Vivo / Neón para fondo y luz animada |
-| (pendiente) | — | Iluminación Adaptativa, bordes redondeados, gatos ×5, cola real con arrastre y deshacer, ¿por qué esta canción?, EQ sin golpe |
-| (pendiente) | — | Pantalla Aspecto con vista previa; fondo Adaptativo (difuminada/manchas/bordes); muestreo por cuñas o paleta; sin barrido |
-| (pendiente) | — | Adaptativa + Tonos combinables en el fondo; color de bordes elegible en Adaptativa |
-| (pendiente) | — | Portadas oscuras y metálicas (negro real, gris real, metal cepillado automático); gato en el vinilo como portada por defecto; sin Releases automáticos; textos sin alusiones a otros productos; tonos más notorios en Adaptativa |
-| 1.1.11 | — | Búsqueda: títulos largos se desplazan (marquee) en vez de cortarse |
-| 1.1.12 | — | Búsqueda: álbumes y artistas se abren; ya no se abre una canción sin querer al teclear; la búsqueda y los mixes ya no tapan Cola, Favoritos, etc.; atrás cierra la canción antes que el álbum abierto en la Biblioteca |
-| 1.1.13 | — | Editor de etiquetas: guarda en la canción correcta aunque cambie la que suena, y los cambios se ven al terminar |
-| 1.1.14 | — | Editor de etiquetas: los cambios en WAV se conservan; aviso claro en OPUS |
-| 1.1.15 | — | Títulos y artistas largos se desplazan en todas las listas de canciones (Biblioteca, Cola, Favoritos, mixes y búsqueda) y sin detenerse; antes solo el título en la búsqueda de Inicio, 3 vueltas |
-| 1.1.16 | — | Barras de progreso nuevas (Fina, Onda, Forma del sonido y Gatito que se sienta en pausa); botón rápido de playlist con Deshacer; icono de notificación nuevo (orejas y ecualizador); la luz de los bordes llega a la esquina en pantallas cuadradas |
-| 1.1.17 | — | Añadir una canción a varias playlists a la vez, con casillas |
+| 1.1.6 / 1.1.7 | #14 | Iluminación Adaptativa, bordes redondeados, gatos ×5, cola real con arrastre y deshacer, ¿por qué esta canción?, EQ sin golpe |
+| 1.1.8 | #15 | Pantalla Aspecto con vista previa; fondo Adaptativo (difuminada/manchas/bordes); muestreo por cuñas o paleta; sin barrido |
+| 1.1.9 | #16 | Adaptativa + Tonos combinables en el fondo; color de bordes elegible en Adaptativa |
+| 1.1.10 (sin versión propia) | #17 | Portadas oscuras y metálicas (negro real, gris real, metal cepillado automático); gato en el vinilo como portada por defecto; sin Releases automáticos; textos sin alusiones a otros productos; tonos más notorios en Adaptativa |
+| 1.1.10 | #18 | App en inglés y español; Acerca de con Ko-fi y Jn 3,16; aviso de apoyo |
+| 1.1.11 | #19 | Búsqueda: títulos largos se desplazan (marquee) en vez de cortarse |
+| 1.1.12 | #20 | Búsqueda: álbumes y artistas se abren; ya no se abre una canción sin querer al teclear; la búsqueda y los mixes ya no tapan Cola, Favoritos, etc.; atrás cierra la canción antes que el álbum abierto en la Biblioteca |
+| 1.1.13 | #21 | Editor de etiquetas: guarda en la canción correcta aunque cambie la que suena, y los cambios se ven al terminar |
+| 1.1.14 | #22 | Editor de etiquetas: los cambios en WAV se conservan; aviso claro en OPUS |
+| 1.1.15 | #23 | Títulos y artistas largos se desplazan en todas las listas de canciones (Biblioteca, Cola, Favoritos, mixes y búsqueda) y sin detenerse; antes solo el título en la búsqueda de Inicio, 3 vueltas |
+| 1.1.16 | #24 | Barras de progreso nuevas (Fina, Onda, Forma del sonido y Gatito que se sienta en pausa); botón rápido de playlist con Deshacer; icono de notificación nuevo (orejas y ecualizador); la luz de los bordes llega a la esquina en pantallas cuadradas |
+| 1.1.17 | #25 | Añadir una canción a varias playlists a la vez, con casillas |

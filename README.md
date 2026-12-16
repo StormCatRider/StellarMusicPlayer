@@ -12,6 +12,15 @@ Está hecho en **Kotlin + Jetpack Compose + Media3 (ExoPlayer)**.
 - Android mínimo: **10 (API 29)**. Target: API 35.
 - JDK 17 (viene incluido en Android Studio).
 
+## Novedades recientes
+
+- **Varias playlists a la vez** (1.1.17): marca todas las playlists que quieras al añadir una canción.
+- **Barras de progreso** (1.1.16): Clásica, Fina, Onda, Forma del sonido y un Gatito que camina y se sienta en pausa. Se eligen en *Ajustes → Aspecto*.
+- **Botón rápido de playlist** (1.1.16): un toque añade a la última playlist usada, con Deshacer; mantener presionado abre la lista.
+- **Icono de notificación** nuevo y luz de bordes que llega a la esquina en pantallas cuadradas (1.1.16).
+
+El historial completo está en [CONTEXT.md](CONTEXT.md).
+
 ## Novedades v1.1
 
 - **Inicio** al centro de la cruz, con botón grande de **Aleatorio** y **Daily Mix** que cambian cada día. Usa 😺 / 😾 en el reproductor para que una canción salga más o menos en los mixes.
@@ -27,7 +36,7 @@ Está hecho en **Kotlin + Jetpack Compose + Media3 (ExoPlayer)**.
 ```
                  ↓ desliza abajo
                     SONIDO
-   → FAVORITOS   REPRODUCTOR   COLA ←
+   → FAVORITOS      INICIO     COLA ←
                   BIBLIOTECA
                  ↑ desliza arriba
 ```
@@ -38,25 +47,27 @@ Desde **Inicio**:
 - Desliza **a la izquierda** para abrir la **Cola**.
 - Desliza **a la derecha** para abrir **Favoritos**.
 
-Para volver haz el movimiento contrario, o usa la flecha o el botón atrás. El **reproductor** se abre tocando el mini reproductor; deslizar hacia abajo lo cierra y deslizar a los lados cambia de canción.
+Para volver haz el movimiento contrario, o usa la flecha o el botón atrás. El **reproductor** se abre tocando el mini reproductor. Desde ahí: ↓ Inicio, ↑ Biblioteca, ← Cola y → Favoritos. Las canciones se cambian con los botones.
 
 ## Funciones
 
 | Área | Qué hace |
 |---|---|
 | Biblioteca | Canciones, álbumes, artistas, géneros, **explorador de carpetas**, playlists y búsqueda |
-| Reproducción | Gapless, aleatorio, repetir (todo/una), cola editable (subir, bajar, quitar) y guardar la cola como playlist |
+| Reproducción | Gapless, aleatorio, repetir (todo/una), cola editable (arrastrar, quitar y deshacer) y guardar la cola como playlist |
 | Info técnica | Códec · kHz · bits · kbps y sello **Hi-Res** (más de 48 kHz o más de 16 bits, sin pérdida) |
 | Fondo | Toma el color de la portada, como el Walkman |
 | Letras | `.lrc` sincronizadas. La línea actual se resalta y puedes tocar una línea para saltar a ese momento |
 | Sonido | Ecualizador gráfico con 8 presets Stellar, los presets del fabricante y los tuyos. También refuerzo de graves |
 | Transiciones | Gapless (0 s) o fundido de 1 a 12 s |
 | Temporizador | 15–120 min, con bajada suave del volumen |
-| Playlists | Se guardan como archivos `.m3u` reales. Puedes importarlas y exportarlas |
+| Playlists | Se guardan como archivos `.m3u` reales. Puedes importarlas, exportarlas y añadir una canción a varias a la vez |
+| Barra de progreso | 5 estilos. *Forma del sonido* dibuja el volumen real de cada canción |
+| Idiomas | Español e inglés |
 | Temas | 13 temas incluidos y un editor de temas propios (7 colores, selector HSV o código hex) |
 | Controles | Notificación, pantalla de bloqueo, botones de audífonos Bluetooth y **Android Auto** |
 | Audífonos | Pausa al desconectarlos y reanuda al conectarlos (cable, USB, Bluetooth) |
-| Widget | Estilo WALKMAN Home: portada grande con anterior, play/pausa y siguiente |
+| Widgets | Grande (portada grande) y compacto (con línea de tiempo), con anterior, play/pausa y siguiente |
 | Reanudar | Recuerda la cola y la posición aunque cierres la app |
 
 ## Letras .lrc
@@ -83,7 +94,7 @@ En Android 11 o más nuevo, Android pide el permiso **"Acceso a todos los archiv
 ```
 app/src/main/java/com/stellar/musicplayer/
 ├── data/        MusicRepository (MediaStore), SettingsStore, PlaylistStore (.m3u),
-│                ArtworkLoader, TrackInfoReader (Hi-Res), Lyrics (.lrc)
+│                ArtworkLoader, TrackInfoReader (Hi-Res), Lyrics (.lrc), Waveform (forma del sonido)
 ├── playback/    PlaybackService (Media3 + Auto), AudioEffects (EQ), SleepTimer, BrowseTree
 ├── widget/      Widget estilo WALKMAN Home
 └── ui/          StellarRoot (navegación en cruz), player/, library/, queue/,
