@@ -105,6 +105,7 @@
   - **Forma del sonido** (`data/Waveform.kt`, `WaveformStore`): decodifica la canción una vez con `MediaExtractor` + `MediaCodec` (aparte de la reproducción), guarda el RMS de 200 tramos en `cacheDir/waveforms` (200 bytes). Más de 12 min → por muestras. Mientras analiza, o si no se puede decodificar, salen puntitos y la barra funciona igual.
   - `SeekBarPreview` en Aspecto: barra de prueba con su propio ▶/⏸, no toca la música.
 - **Botón rápido de playlist** (pantalla de canción, junto a los gatos): un toque añade a la última playlist usada (`PlaylistStore.lastUsed`) con **Deshacer**; mantener presionado abre la lista. Palomita = ya está en esa playlist (no la duplica; ofrece "Elegir otra"). Sin playlist usada, o si se borró, el toque abre la lista. El aviso sale arriba para no tapar los controles.
+- **Añadir a varias playlists a la vez** (`AddToPlaylistDialog`): se marcan con casillas y se confirma con "Añadir". Las que ya tienen la canción salen marcadas y bloqueadas ("Ya está"). Las nuevas se crean hasta confirmar. La última marcada queda como la del botón rápido; Deshacer la quita de todas.
 
 ### Biblioteca
 - MediaStore: canciones, álbumes, artistas, géneros, **explorador de carpetas** jerárquico, playlists `.m3u` (importar y exportar) y búsqueda.
@@ -356,3 +357,4 @@ app/src/main/java/com/stellar/musicplayer/
 | 1.1.14 | — | Editor de etiquetas: los cambios en WAV se conservan; aviso claro en OPUS |
 | 1.1.15 | — | Títulos y artistas largos se desplazan en todas las listas de canciones (Biblioteca, Cola, Favoritos, mixes y búsqueda) y sin detenerse; antes solo el título en la búsqueda de Inicio, 3 vueltas |
 | 1.1.16 | — | Barras de progreso nuevas (Fina, Onda, Forma del sonido y Gatito que se sienta en pausa); botón rápido de playlist con Deshacer; icono de notificación nuevo (orejas y ecualizador); la luz de los bordes llega a la esquina en pantallas cuadradas |
+| 1.1.17 | — | Añadir una canción a varias playlists a la vez, con casillas |
