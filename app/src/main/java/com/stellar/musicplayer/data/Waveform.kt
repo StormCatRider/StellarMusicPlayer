@@ -144,7 +144,7 @@ object WaveformStore {
                         break
                     }
                 }
-                if (System.nanoTime() - lastProgress > STALL_NANOS) break // decodificador atorado: con lo que haya
+                if (System.nanoTime() - lastProgress > STALL_NANOS) return null // decodificador atorado: no guardar una forma a medias
             }
             return meter.result()
         } finally {
