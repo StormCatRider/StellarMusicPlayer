@@ -30,11 +30,13 @@ import kotlin.math.sin
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.graphics.ColorUtils
@@ -366,6 +368,17 @@ internal fun DrawScope.glowRings(
 ) {
     if (alpha <= 0.003f || widthPx <= 0.5f) return
     val step = widthPx / rings
+    // Lo que queda entre la curva y la esquina también se ilumina: si la pantalla es más cuadrada
+    // de lo que dice el teléfono no queda un hueco, y si es redondeada ese pedazo no se ve.
+    if (!outward && pathEffect == null && corners.any { it > 0f }) {
+        fun cr(i: Int) = CornerRadius(corners[i], corners[i])
+        val outside = Path().apply {
+            fillType = PathFillType.EvenOdd
+            addRect(rect)
+            addRoundRect(RoundRect(rect, cr(0), cr(1), cr(2), cr(3)))
+        }
+        drawPath(outside, brush, alpha = alpha.coerceIn(0f, 1f), blendMode = blend)
+    }
     for (k in 0 until rings) {
         val d = (k + 0.5f) * step
         val r = if (outward) rect.inflate(d) else rect.deflate(d)
@@ -378,14 +391,17 @@ internal fun DrawScope.glowRings(
     }
 }
 
-/** Radios reales de las esquinas de la pantalla (Android 12+); antes de 12 se usa un valor aproximado. */
+/**
+ * Radios de las esquinas de la pantalla, en px; 0 = pantalla cuadrada.
+ * Android 12+: los que reporta la ventana. Android 10 y 11: los que el fabricante puso en el sistema.
+ */
 @Stable
-class ScreenCorners(private val view: android.view.View, private val fallbackPx: Float) {
+class ScreenCorners(private val view: android.view.View) {
     private var cached: FloatArray? = null
     private var tries = 0
     fun get(): FloatArray {
         cached?.let { return it }
-        val out = FloatArray(4) { fallbackPx }
+        val out = systemCorners()
         if (android.os.Build.VERSION.SDK_INT >= 31) {
             val ins = view.rootWindowInsets
             if (ins == null) {
@@ -401,13 +417,27 @@ class ScreenCorners(private val view: android.view.View, private val fallbackPx:
         cached = out
         return out
     }
+
+    /** Medidas internas de Android ("rounded_corner_radius…"). Si el fabricante no las puso, es cuadrada. */
+    private fun systemCorners(): FloatArray {
+        val res = android.content.res.Resources.getSystem()
+        fun dimen(name: String): Float = runCatching {
+            val id = res.getIdentifier(name, "dimen", "android")
+            if (id != 0) res.getDimensionPixelSize(id).toFloat() else 0f
+        }.getOrDefault(0f)
+        val all = dimen("rounded_corner_radius")
+        val top = dimen("rounded_corner_radius_top").takeIf { it > 0f } ?: all
+        val bottom = dimen("rounded_corner_radius_bottom").takeIf { it > 0f } ?: all
+        return floatArrayOf(top, top, bottom, bottom)
+    }
 }
 
 @Composable
 fun rememberScreenCorners(): ScreenCorners {
     val view = LocalView.current
-    val fallback = with(androidx.compose.ui.platform.LocalDensity.current) { 22.dp.toPx() }
-    return remember(view) { ScreenCorners(view, fallback) }
+    // Se vuelve a medir si cambia la ventana (girar, plegar, pantalla dividida)
+    val config = LocalConfiguration.current
+    return remember(view, config) { ScreenCorners(view) }
 }
 
 /** Color de luz (bordes, halo de la portada, vinilo) según la intensidad del color elegida. */

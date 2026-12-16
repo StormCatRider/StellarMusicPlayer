@@ -200,7 +200,7 @@
   - Respeta "Quitar animaciones" de Android.
   - Colores: **tonos** (graves cálido / medios portada / agudos frío), **portada** o **tema**.
   - Zonas: todo el fondo y/o bordes, con intensidad ajustable.
-  - **Bordes redondeados reales:** la luz se dibuja como anillos que siguen las esquinas de la pantalla (`WindowInsets.getRoundedCorner`, Android 12+; antes 22 dp) en vez de 4 rectángulos. El mini reproductor usa su esquina de 14 dp.
+  - **Bordes redondeados reales:** la luz se dibuja como anillos que siguen las esquinas de la pantalla (`WindowInsets.getRoundedCorner` en Android 12+; en 10 y 11, los dimens internos `rounded_corner_radius…` del fabricante; sin dato = **cuadrada**, radio 0) en vez de 4 rectángulos. La zona entre la curva y la esquina también se ilumina, para que nunca quede un hueco. El mini reproductor usa su esquina de 14 dp.
   - Estilos extra: **Fijo** y **Carrera** (solo Adaptativa).
   - **Solo mientras carga** (ahorro de batería), opcional.
 - **Iluminación Adaptativa ✨** (un modo de color más, junto a tonos/portada/tema):
@@ -355,4 +355,4 @@ app/src/main/java/com/stellar/musicplayer/
 | 1.1.13 | — | Editor de etiquetas: guarda en la canción correcta aunque cambie la que suena, y los cambios se ven al terminar |
 | 1.1.14 | — | Editor de etiquetas: los cambios en WAV se conservan; aviso claro en OPUS |
 | 1.1.15 | — | Títulos y artistas largos se desplazan en todas las listas de canciones (Biblioteca, Cola, Favoritos, mixes y búsqueda) y sin detenerse; antes solo el título en la búsqueda de Inicio, 3 vueltas |
-| 1.1.16 | — | Barras de progreso nuevas (Fina, Onda, Forma del sonido y Gatito que se sienta en pausa); botón rápido de playlist con Deshacer; icono de notificación nuevo (orejas y ecualizador) |
+| 1.1.16 | — | Barras de progreso nuevas (Fina, Onda, Forma del sonido y Gatito que se sienta en pausa); botón rápido de playlist con Deshacer; icono de notificación nuevo (orejas y ecualizador); la luz de los bordes llega a la esquina en pantallas cuadradas |
