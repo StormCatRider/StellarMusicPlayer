@@ -37,6 +37,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
+import androidx.compose.material.icons.automirrored.rounded.PlaylistAddCheck
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Equalizer
@@ -61,8 +62,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -72,6 +75,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -83,6 +87,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -94,25 +99,28 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.media3.common.Player
 import com.stellar.musicplayer.data.Lyrics
 import com.stellar.musicplayer.data.LyricsLoader
+import com.stellar.musicplayer.data.PlaylistStore
 import com.stellar.musicplayer.data.SettingsStore
 import com.stellar.musicplayer.data.Song
 import com.stellar.musicplayer.data.TasteStore
 import com.stellar.musicplayer.data.TrackInfoReader
 import com.stellar.musicplayer.data.TrackTechInfo
-import com.stellar.musicplayer.data.formatDuration
 import com.stellar.musicplayer.playback.OutputInfo
 import com.stellar.musicplayer.ui.Pane
 import com.stellar.musicplayer.ui.PlayerViewModel
 import com.stellar.musicplayer.ui.components.AddToPlaylistDialog
 import com.stellar.musicplayer.ui.components.Artwork
 import com.stellar.musicplayer.ui.components.HiResBadge
+import com.stellar.musicplayer.ui.components.SongSeekBar
 import com.stellar.musicplayer.ui.components.adaptiveHalo
 import com.stellar.musicplayer.ui.components.adaptiveOn
 import com.stellar.musicplayer.ui.components.musicBackground
 import com.stellar.musicplayer.ui.components.rememberCoverInfo
 import com.stellar.musicplayer.ui.components.rememberGlowTint
+import com.stellar.musicplayer.ui.components.rememberWaveform
 import com.stellar.musicplayer.ui.lyrics.LyricsEditorDialog
 import com.stellar.musicplayer.ui.tags.TagEditorDialog
+import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.max
 
@@ -143,12 +151,28 @@ fun PlayerScreen(
     val navigate by rememberUpdatedState(onNavigate)
 
     var showLyrics by rememberSaveable { mutableStateOf(false) }
-    var playlistDialog by remember { mutableStateOf(false) }
-    // Guardan la canción con la que se abrieron: si termina y empieza otra, se sigue editando la misma
+    val playlists by PlaylistStore.playlists.collectAsState()
+    val lastPlaylist by PlaylistStore.lastUsed.collectAsState()
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    // Guardan la canción con la que se abrieron: si termina y empieza otra, se sigue con la misma
+    var playlistDialog by remember { mutableStateOf<Song?>(null) }
     var lyricsEditor by remember { mutableStateOf<Song?>(null) }
     var tagEditor by remember { mutableStateOf<Song?>(null) }
     var menu by remember { mutableStateOf(false) }
     var lyricsReload by remember { mutableIntStateOf(0) }
+
+    /** Aviso arriba de la pantalla, para no tapar los controles. */
+    fun notify(message: String, action: String, onAction: () -> Unit) {
+        scope.launch {
+            snackbar.currentSnackbarData?.dismiss()
+            val r = snackbar.showSnackbar(message, actionLabel = action, duration = SnackbarDuration.Short)
+            if (r == SnackbarResult.ActionPerformed) onAction()
+        }
+    }
+    fun notifyAdded(added: Song, name: String) = notify(
+        t("Added to “$name”", "Añadida a «$name»"), t("Undo", "Deshacer"),
+    ) { PlaylistStore.removeLast(name, added) }
 
     Box(
         Modifier
@@ -206,7 +230,7 @@ fun PlayerScreen(
                         DropdownMenuItem(
                             text = { Text(t("Add to playlist", "Añadir a playlist")) },
                             leadingIcon = { Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, null) },
-                            onClick = { menu = false; playlistDialog = true },
+                            onClick = { menu = false; playlistDialog = song },
                         )
                     }
                 }
@@ -320,6 +344,27 @@ fun PlayerScreen(
                     }
                     Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                 }
+                // Si la última playlist se borró, el toque abre la lista
+                val target = playlists.firstOrNull { it.name == lastPlaylist }
+                val inTarget = target != null && song.path in target.paths
+                QuickPlaylistButton(
+                    target = target?.name,
+                    inTarget = inTarget,
+                    onLongClick = { playlistDialog = song },
+                    onClick = {
+                        when {
+                            target == null -> playlistDialog = song
+                            inTarget -> notify(
+                                t("Already in “${target.name}”", "Ya está en «${target.name}»"),
+                                t("Choose another", "Elegir otra"),
+                            ) { playlistDialog = song }
+                            else -> {
+                                PlaylistStore.addSongs(target.name, listOf(song))
+                                notifyAdded(song, target.name)
+                            }
+                        }
+                    },
+                )
                 Spacer(Modifier.weight(1f))
                 Text(
                     "${state.queuePosition + 1}/${state.queueSize}",
@@ -331,7 +376,14 @@ fun PlayerScreen(
                 }
             }
 
-            SeekBar(state.positionMs, state.durationMs, onSeek = vm::seekTo)
+            SongSeekBar(
+                style = settings.seekBarStyle,
+                positionMs = state.positionMs,
+                durationMs = state.durationMs,
+                isPlaying = state.isPlaying,
+                waveform = rememberWaveform(song, enabled = settings.seekBarStyle == "sound"),
+                onSeek = vm::seekTo,
+            )
 
             Row(
                 Modifier
@@ -378,10 +430,17 @@ fun PlayerScreen(
                     .padding(bottom = 8.dp),
             )
         }
+        SnackbarHost(
+            snackbar,
+            Modifier
+                .align(Alignment.TopCenter)
+                .systemBarsPadding()
+                .padding(top = 48.dp),
+        )
     }
 
-    if (song != null) {
-        if (playlistDialog) AddToPlaylistDialog(listOf(song)) { playlistDialog = false }
+    playlistDialog?.let { adding ->
+        AddToPlaylistDialog(listOf(adding), onAdded = { notifyAdded(adding, it) }) { playlistDialog = null }
     }
     lyricsEditor?.let { editing ->
         LyricsEditorDialog(
@@ -481,30 +540,32 @@ private fun HifiRow() {
     }
 }
 
+/**
+ * Botón rápido de playlist. Un toque añade a la última playlist usada; mantener presionado abre la lista.
+ * Con palomita y en color = la canción ya está en esa playlist.
+ */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun SeekBar(positionMs: Long, durationMs: Long, onSeek: (Long) -> Unit) {
-    var dragging by remember { mutableStateOf(false) }
-    var dragValue by remember { mutableStateOf(0f) }
-    val progress = if (durationMs > 0) positionMs.toFloat() / durationMs else 0f
-    Column {
-        Slider(
-            value = if (dragging) dragValue else progress.coerceIn(0f, 1f),
-            onValueChange = { dragging = true; dragValue = it },
-            onValueChangeFinished = {
-                onSeek((dragValue * durationMs).toLong())
-                dragging = false
-            },
-            colors = SliderDefaults.colors(
-                thumbColor = MaterialTheme.colorScheme.primary,
-                activeTrackColor = MaterialTheme.colorScheme.primary,
+private fun QuickPlaylistButton(target: String?, inTarget: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Box(
+        Modifier
+            .size(48.dp)
+            .clip(CircleShape)
+            .combinedClickable(
+                role = Role.Button,
+                onClickLabel = if (target == null) t("Choose playlist", "Elegir playlist") else t("Add to “$target”", "Añadir a «$target»"),
+                onLongClickLabel = t("Choose playlist", "Elegir playlist"),
+                onLongClick = onLongClick,
+                onClick = onClick,
             ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            if (inTarget) Icons.AutoMirrored.Rounded.PlaylistAddCheck else Icons.AutoMirrored.Rounded.PlaylistAdd,
+            contentDescription = if (inTarget && target != null) t("Already in “$target”", "Ya está en «$target»") else t("Add to playlist", "Añadir a playlist"),
+            tint = if (inTarget) scheme.primary else scheme.onSurfaceVariant,
         )
-        Row(Modifier.fillMaxWidth()) {
-            val shown = if (dragging) (dragValue * durationMs).toLong() else positionMs
-            Text(formatDuration(shown), style = MaterialTheme.typography.labelSmall)
-            Spacer(Modifier.weight(1f))
-            Text(formatDuration(durationMs), style = MaterialTheme.typography.labelSmall)
-        }
     }
 }
 

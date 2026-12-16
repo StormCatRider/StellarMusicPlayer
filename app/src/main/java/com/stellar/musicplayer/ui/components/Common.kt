@@ -338,7 +338,12 @@ fun PlayShuffleRow(onPlay: () -> Unit, onShuffle: () -> Unit, modifier: Modifier
 // ---------------- Diálogo de playlists ----------------
 
 @Composable
-fun AddToPlaylistDialog(songs: List<Song>, onDismiss: () -> Unit) {
+fun AddToPlaylistDialog(
+    songs: List<Song>,
+    /** Nombre de la playlist a la que se añadieron. */
+    onAdded: (String) -> Unit = {},
+    onDismiss: () -> Unit,
+) {
     val playlists by PlaylistStore.playlists.collectAsState()
     var newName by remember { mutableStateOf("") }
     AlertDialog(
@@ -354,6 +359,7 @@ fun AddToPlaylistDialog(songs: List<Song>, onDismiss: () -> Unit) {
                                 .fillMaxWidth()
                                 .clickable {
                                     PlaylistStore.addSongs(p.name, songs)
+                                    onAdded(p.name)
                                     onDismiss()
                                 }
                                 .padding(vertical = 12.dp),
@@ -370,7 +376,9 @@ fun AddToPlaylistDialog(songs: List<Song>, onDismiss: () -> Unit) {
                         IconButton(
                             enabled = newName.isNotBlank(),
                             onClick = {
-                                PlaylistStore.addSongs(PlaylistStore.sanitize(newName), songs)
+                                val name = PlaylistStore.sanitize(newName)
+                                PlaylistStore.addSongs(name, songs)
+                                onAdded(name)
                                 onDismiss()
                             },
                         ) { Icon(Icons.Rounded.Add, contentDescription = t("Create", "Crear")) }

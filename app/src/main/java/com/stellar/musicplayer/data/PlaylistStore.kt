@@ -1,6 +1,7 @@
 package com.stellar.musicplayer.data
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.net.Uri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,11 +20,18 @@ data class Playlist(val name: String, val paths: List<String>) {
  */
 object PlaylistStore {
     private lateinit var dir: File
+    private lateinit var prefs: SharedPreferences
     private val _playlists = MutableStateFlow<List<Playlist>>(emptyList())
     val playlists: StateFlow<List<Playlist>> = _playlists
 
+    /** Nombre de la última playlist a la que se añadió algo: es la del botón rápido de la pantalla de canción. */
+    private val _lastUsed = MutableStateFlow<String?>(null)
+    val lastUsed: StateFlow<String?> = _lastUsed
+
     fun init(context: Context) {
         dir = File(context.filesDir, "playlists").apply { mkdirs() }
+        prefs = context.getSharedPreferences("stellar_playlists", Context.MODE_PRIVATE)
+        _lastUsed.value = prefs.getString("lastUsed", null)
         reload()
     }
 
@@ -57,6 +65,14 @@ object PlaylistStore {
     fun addSongs(name: String, songs: List<Song>) {
         val current = _playlists.value.firstOrNull { it.name == name } ?: create(name)
         save(current.copy(paths = current.paths + songs.map { it.path }))
+        _lastUsed.value = current.name
+        prefs.edit().putString("lastUsed", current.name).apply()
+    }
+
+    /** Deshacer de "añadir": quita la última vez que aparece [song] en la playlist. */
+    fun removeLast(name: String, song: Song) {
+        val index = _playlists.value.firstOrNull { it.name == name }?.paths?.lastIndexOf(song.path) ?: return
+        if (index >= 0) removeAt(name, index)
     }
 
     fun removeAt(name: String, index: Int) {

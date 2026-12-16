@@ -100,6 +100,12 @@
 - **Reanudar al conectar audífonos** y pausa al desconectarlos.
 - **Info técnica:** códec, kHz, bits y kbps, con sello dorado **Hi-Res** (sin pérdida y más de 48 kHz o más de 16 bits).
 
+- **Barra de progreso elegible** (`seekBarStyle`, Ajustes → Aspecto, `ui/components/SongSeekBar.kt`): Clásica (por defecto), Fina, Onda, Forma del sonido y Gatito. Solo en la pantalla de canción; el mini reproductor, el widget y el modo coche siguen igual.
+  - **Onda** se mueve mientras suena y se aplana en pausa. **Gatito** camina y **se sienta en pausa** (`drawCat`, dibujado en Canvas con un valor `sit` de 0 a 1). El reloj de la animación solo corre mientras suena y respeta "Quitar animaciones".
+  - **Forma del sonido** (`data/Waveform.kt`, `WaveformStore`): decodifica la canción una vez con `MediaExtractor` + `MediaCodec` (aparte de la reproducción), guarda el RMS de 200 tramos en `cacheDir/waveforms` (200 bytes). Más de 12 min → por muestras. Mientras analiza, o si no se puede decodificar, salen puntitos y la barra funciona igual.
+  - `SeekBarPreview` en Aspecto: barra de prueba con su propio ▶/⏸, no toca la música.
+- **Botón rápido de playlist** (pantalla de canción, junto a los gatos): un toque añade a la última playlist usada (`PlaylistStore.lastUsed`) con **Deshacer**; mantener presionado abre la lista. Palomita = ya está en esa playlist (no la duplica; ofrece "Elegir otra"). Sin playlist usada, o si se borró, el toque abre la lista. El aviso sale arriba para no tapar los controles.
+
 ### Biblioteca
 - MediaStore: canciones, álbumes, artistas, géneros, **explorador de carpetas** jerárquico, playlists `.m3u` (importar y exportar) y búsqueda.
 - **Elegir carpetas** en Ajustes: árbol con casillas; excluir una carpeta excluye sus subcarpetas (`excludedFolders`).
@@ -194,7 +200,7 @@
   - Respeta "Quitar animaciones" de Android.
   - Colores: **tonos** (graves cálido / medios portada / agudos frío), **portada** o **tema**.
   - Zonas: todo el fondo y/o bordes, con intensidad ajustable.
-  - **Bordes redondeados reales:** la luz se dibuja como anillos que siguen las esquinas de la pantalla (`WindowInsets.getRoundedCorner`, Android 12+; antes 22 dp) en vez de 4 rectángulos. El mini reproductor usa su esquina de 14 dp.
+  - **Bordes redondeados reales:** la luz se dibuja como anillos que siguen las esquinas de la pantalla (`WindowInsets.getRoundedCorner` en Android 12+; en 10 y 11, los dimens internos `rounded_corner_radius…` del fabricante; sin dato = **cuadrada**, radio 0) en vez de 4 rectángulos. La zona entre la curva y la esquina también se ilumina, para que nunca quede un hueco. El mini reproductor usa su esquina de 14 dp.
   - Estilos extra: **Fijo** y **Carrera** (solo Adaptativa).
   - **Solo mientras carga** (ahorro de batería), opcional.
 - **Iluminación Adaptativa ✨** (un modo de color más, junto a tonos/portada/tema):
@@ -252,6 +258,7 @@ app/src/main/java/com/stellar/musicplayer/
 │   ├── CoverColor.kt       Color de portada (3 modos + límite de brillo)
 │   ├── ArtworkLoader.kt    Portadas incrustadas con LruCache
 │   ├── TrackInfoReader.kt  Info técnica / Hi-Res
+│   ├── Waveform.kt         Forma del sonido (volumen real por tramos) + caché
 │   └── Lyrics.kt           LrcParser, LyricsLoader, LyricsWriter
 ├── playback/
 │   ├── PlaybackService.kt  ExoPlayer + sesión, historial, fundido + ReplayGain + duck, temporizador,
@@ -271,7 +278,8 @@ app/src/main/java/com/stellar/musicplayer/
     ├── PlayerViewModel.kt  MediaController → PlayerUiState + acciones
     ├── components/         Common (Artwork, MiniPlayer, SongRow…), Gestures, Glow (AudioPulse,
     │                       musicBackground, rememberCoverTint, glowRings, ScreenCorners),
-    │                       AdaptiveLight (Adaptativa: LocalAdaptiveLight, halo, fondo, bordes)
+    │                       AdaptiveLight (Adaptativa: LocalAdaptiveLight, halo, fondo, bordes),
+    │                       SongSeekBar (estilos de la barra de progreso)
     ├── home/               HomeScreen, MixScreen
     ├── player/             PlayerScreen, Vinyl
     ├── library/ queue/ favorites/ sound/
@@ -295,7 +303,7 @@ app/src/main/java/com/stellar/musicplayer/
 - `drawable-nodpi/ic_fg_<tema>.png`, `logo_<tema>.png` y `mipmap-anydpi-v26/ic_launcher_<tema>.xml`: los 13 logos por tema.
 - `drawable-nodpi/stellar_vinyl_cat.png`: gato blanco dormido sobre un vinilo. Se usa en la bienvenida, el widget y el Wrapped.
 - `drawable-nodpi/stellar_sleeping_cat.png`: gatito recortado, para el vinilo en pausa.
-- `drawable/ic_stat_stellar.xml`: silueta del gato con audífonos (notificación).
+- `drawable/ic_stat_stellar.xml`: orejas de gato sobre barras de ecualizador (notificación). Android lo pinta de un solo color: cualquier detalle va como hueco.
 
 ## 8. Limitaciones conocidas
 
@@ -347,3 +355,4 @@ app/src/main/java/com/stellar/musicplayer/
 | 1.1.13 | — | Editor de etiquetas: guarda en la canción correcta aunque cambie la que suena, y los cambios se ven al terminar |
 | 1.1.14 | — | Editor de etiquetas: los cambios en WAV se conservan; aviso claro en OPUS |
 | 1.1.15 | — | Títulos y artistas largos se desplazan en todas las listas de canciones (Biblioteca, Cola, Favoritos, mixes y búsqueda) y sin detenerse; antes solo el título en la búsqueda de Inicio, 3 vueltas |
+| 1.1.16 | — | Barras de progreso nuevas (Fina, Onda, Forma del sonido y Gatito que se sienta en pausa); botón rápido de playlist con Deshacer; icono de notificación nuevo (orejas y ecualizador); la luz de los bordes llega a la esquina en pantallas cuadradas |

@@ -24,6 +24,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.Card
@@ -34,10 +35,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -61,6 +66,7 @@ import com.stellar.musicplayer.ui.PlayerViewModel
 import com.stellar.musicplayer.ui.components.Artwork
 import com.stellar.musicplayer.ui.components.LocalAdaptiveLight
 import com.stellar.musicplayer.ui.components.LocalAudioPulse
+import com.stellar.musicplayer.ui.components.SongSeekBar
 import com.stellar.musicplayer.ui.components.adaptiveHalo
 import com.stellar.musicplayer.ui.components.adaptiveOn
 import com.stellar.musicplayer.ui.components.musicBackground
@@ -70,10 +76,14 @@ import com.stellar.musicplayer.ui.components.rememberCoverInfoFor
 import com.stellar.musicplayer.ui.components.rememberGlowTint
 import com.stellar.musicplayer.ui.components.rememberPreviewPulse
 import com.stellar.musicplayer.ui.components.rememberScreenCorners
+import com.stellar.musicplayer.ui.components.rememberWaveform
 import com.stellar.musicplayer.ui.player.VinylDisc
 import com.stellar.musicplayer.ui.theme.LocalStellarPalette
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import kotlin.math.abs
+import kotlin.math.sin
 
 /**
  * Aspecto (se abre desde Ajustes): portada y color, fondo animado y luz,
@@ -210,6 +220,45 @@ private fun AppearancePreview(song: Song?) {
                 }
                 Spacer(Modifier.weight(0.4f))
             }
+        }
+    }
+}
+
+/**
+ * Barra de progreso de prueba para elegir estilo: se puede arrastrar y pausar sin tocar la música.
+ * En "forma del sonido" usa la canción actual, o una forma de ejemplo si no suena nada.
+ */
+@Composable
+internal fun SeekBarPreview(style: String) {
+    val vm: PlayerViewModel = viewModel()
+    val state by vm.state.collectAsState()
+    var playing by remember { mutableStateOf(true) }
+    var position by remember { mutableLongStateOf(70_000L) }
+    val duration = 210_000L
+    LaunchedEffect(playing) {
+        while (playing) {
+            delay(250)
+            position = (position + 250) % duration
+        }
+    }
+    val sample = remember { FloatArray(200) { 0.2f + 0.7f * abs(sin(it * 0.11f) * sin(it * 0.53f + 1f)) } }
+    val real = rememberWaveform(state.song, enabled = style == "sound")
+    Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            SongSeekBar(
+                style = style,
+                positionMs = position,
+                durationMs = duration,
+                isPlaying = playing,
+                waveform = if (state.song == null) sample else real,
+                onSeek = { position = it },
+            )
+        }
+        IconButton(onClick = { playing = !playing }) {
+            Icon(
+                if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                if (playing) t("Pause the sample", "Pausar la muestra") else t("Play the sample", "Reproducir la muestra"),
+            )
         }
     }
 }
