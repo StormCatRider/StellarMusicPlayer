@@ -78,7 +78,7 @@ class AudioPulse {
 val LocalAudioPulse = staticCompositionLocalOf { AudioPulse() }
 
 /** ¿El usuario activó "Quitar animaciones" en Accesibilidad de Android? */
-private fun reducedMotion(context: Context): Boolean = runCatching {
+internal fun reducedMotion(context: Context): Boolean = runCatching {
     android.provider.Settings.Global.getFloat(
         context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f
     ) == 0f

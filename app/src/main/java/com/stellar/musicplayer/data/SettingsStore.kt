@@ -38,6 +38,8 @@ data class Settings(
     val normalizationAlbum: Boolean = false,
     /** "square" o "vinyl" */
     val coverStyle: String = "square",
+    /** Barra de progreso: "classic", "thin" (fina), "wave" (onda), "sound" (forma del sonido) o "cat" (gatito). */
+    val seekBarStyle: String = "classic",
     /** Fondo animado con la música. */
     val animatedBg: Boolean = false,
     /** "tones" (graves/medios/agudos), "cover", "theme" o "adaptive" (Adaptativa: zonas de la portada) */
@@ -163,6 +165,7 @@ object SettingsStore {
             normalization = prefs.getBoolean("normalization", d.normalization),
             normalizationAlbum = prefs.getBoolean("normalizationAlbum", d.normalizationAlbum),
             coverStyle = prefs.getString("coverStyle", d.coverStyle) ?: d.coverStyle,
+            seekBarStyle = prefs.getString("seekBarStyle", d.seekBarStyle) ?: d.seekBarStyle,
             animatedBg = prefs.getBoolean("animatedBg", d.animatedBg),
             animatedColorMode = prefs.getString("animatedColorMode", d.animatedColorMode) ?: d.animatedColorMode,
             glowFill = prefs.getBoolean("glowFill", d.glowFill),
@@ -217,6 +220,7 @@ object SettingsStore {
             .putBoolean("normalization", s.normalization)
             .putBoolean("normalizationAlbum", s.normalizationAlbum)
             .putString("coverStyle", s.coverStyle)
+            .putString("seekBarStyle", s.seekBarStyle)
             .putBoolean("animatedBg", s.animatedBg)
             .putString("animatedColorMode", s.animatedColorMode)
             .putBoolean("glowFill", s.glowFill)

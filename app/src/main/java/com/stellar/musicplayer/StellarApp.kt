@@ -7,6 +7,7 @@ import com.stellar.musicplayer.data.PlaylistStore
 import com.stellar.musicplayer.data.SettingsStore
 import com.stellar.musicplayer.data.StatsDb
 import com.stellar.musicplayer.data.TasteStore
+import com.stellar.musicplayer.data.WaveformStore
 
 class StellarApp : Application() {
     override fun onCreate() {
@@ -17,5 +18,6 @@ class StellarApp : Application() {
         StatsDb.init(this)
         TasteStore.init(this)
         AdaptiveColors.init(this)
+        WaveformStore.init(this)
     }
 }

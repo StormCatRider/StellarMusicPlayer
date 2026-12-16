@@ -65,6 +65,31 @@ fun AppearanceSettings() {
         SelectableChip(t("Square", "Cuadrada"), s.coverStyle == "square") { SettingsStore.update { it.copy(coverStyle = "square") } }
         SelectableChip(t("Spinning vinyl", "Vinilo girando"), s.coverStyle == "vinyl") { SettingsStore.update { it.copy(coverStyle = "vinyl") } }
     }
+    Text(t("Progress bar", "Barra de progreso"), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 6.dp))
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.padding(vertical = 6.dp),
+    ) {
+        listOf(
+            "classic" to t("Classic", "Clásica"), "thin" to t("Thin", "Fina"), "wave" to t("Wave", "Onda"),
+            "sound" to t("Sound shape", "Forma del sonido"), "cat" to t("Kitty", "Gatito"),
+        ).forEach { (id, label) ->
+            SelectableChip(label, s.seekBarStyle == id) { SettingsStore.update { it.copy(seekBarStyle = id) } }
+        }
+    }
+    Text(
+        when (s.seekBarStyle) {
+            "thin" -> t("A slim line with a dot", "Una línea delgada con un punto")
+            "wave" -> t("Moves while the music plays and flattens when paused", "Se mueve mientras suena y se aplana en pausa")
+            "sound" -> t("The real volume of each song. The first time, it takes a moment to analyze", "El volumen real de cada canción. La primera vez tarda un momento en analizarla")
+            "cat" -> t("Walks along the song and sits down when paused", "Camina por la canción y se sienta en pausa")
+            else -> t("The usual bar", "La barra de siempre")
+        },
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    SeekBarPreview(s.seekBarStyle)
     Text(t("Cover color", "Color de la portada"), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 6.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 6.dp)) {
         SelectableChip(t("Most vivid", "Más vivo"), s.coverColorMode == "vivid") { SettingsStore.update { it.copy(coverColorMode = "vivid") } }
