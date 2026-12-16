@@ -170,9 +170,11 @@ fun PlayerScreen(
             if (r == SnackbarResult.ActionPerformed) onAction()
         }
     }
-    fun notifyAdded(added: Song, name: String) = notify(
-        t("Added to “$name”", "Añadida a «$name»"), t("Undo", "Deshacer"),
-    ) { PlaylistStore.removeLast(name, added) }
+    fun notifyAdded(added: Song, names: List<String>) = notify(
+        names.singleOrNull()?.let { t("Added to “$it”", "Añadida a «$it»") }
+            ?: t("Added to ${names.size} playlists", "Añadida a ${names.size} playlists"),
+        t("Undo", "Deshacer"),
+    ) { names.forEach { PlaylistStore.removeLast(it, added) } }
 
     Box(
         Modifier
@@ -360,7 +362,7 @@ fun PlayerScreen(
                             ) { playlistDialog = song }
                             else -> {
                                 PlaylistStore.addSongs(target.name, listOf(song))
-                                notifyAdded(song, target.name)
+                                notifyAdded(song, listOf(target.name))
                             }
                         }
                     },

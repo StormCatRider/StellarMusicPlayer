@@ -34,11 +34,14 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Checkbox
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -337,34 +340,56 @@ fun PlayShuffleRow(onPlay: () -> Unit, onShuffle: () -> Unit, modifier: Modifier
 
 // ---------------- Diálogo de playlists ----------------
 
+/**
+ * Añade [songs] a una o varias playlists: se marcan y se confirma con "Añadir".
+ * Con una sola canción, las playlists que ya la tienen salen marcadas y no se duplica.
+ */
 @Composable
 fun AddToPlaylistDialog(
     songs: List<Song>,
-    /** Nombre de la playlist a la que se añadieron. */
-    onAdded: (String) -> Unit = {},
+    /** Nombres de las playlists a las que se añadieron. */
+    onAdded: (List<String>) -> Unit = {},
     onDismiss: () -> Unit,
 ) {
     val playlists by PlaylistStore.playlists.collectAsState()
+    val single = songs.singleOrNull()
     var newName by remember { mutableStateOf("") }
+    // En el orden en que se marcan: la última queda como la del botón rápido
+    val chosen = remember { mutableStateListOf<String>() }
+    // Las nuevas se crean hasta confirmar, para no dejar playlists vacías al cancelar
+    val created = remember { mutableStateListOf<String>() }
+
+    fun alreadyIn(name: String) =
+        single != null && playlists.any { it.name == name && single.path in it.paths }
+
+    /** Marca la playlist escrita; si no existe, la agrega a la lista como nueva. */
+    fun takeNewName() {
+        if (newName.isBlank()) return
+        val name = PlaylistStore.sanitize(newName)
+        if (playlists.none { it.name == name } && name !in created) created.add(0, name)
+        if (name !in chosen && !alreadyIn(name)) chosen.add(name)
+        newName = ""
+    }
+
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(t("Add to playlist", "Añadir a playlist")) },
+        title = { Text(t("Add to playlists", "Añadir a playlists")) },
         text = {
             Column {
-                LazyColumn(Modifier.height(220.dp)) {
+                LazyColumn(Modifier.height(240.dp)) {
+                    items(created, key = { "new:$it" }) { name ->
+                        PlaylistCheckRow(name, t("New", "Nueva"), checked = name in chosen) {
+                            if (!chosen.remove(name)) chosen.add(name)
+                        }
+                    }
                     items(playlists, key = { it.name }) { p ->
-                        Text(
-                            "${p.name}  (${p.paths.size})",
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    PlaylistStore.addSongs(p.name, songs)
-                                    onAdded(p.name)
-                                    onDismiss()
-                                }
-                                .padding(vertical = 12.dp),
-                        )
-                        HorizontalDivider()
+                        val already = alreadyIn(p.name)
+                        PlaylistCheckRow(
+                            p.name,
+                            if (already) t("Already added", "Ya está") else t("${p.paths.size} songs", "${p.paths.size} canciones"),
+                            checked = already || p.name in chosen,
+                            enabled = !already,
+                        ) { if (!chosen.remove(p.name)) chosen.add(p.name) }
                     }
                 }
                 OutlinedTextField(
@@ -373,22 +398,45 @@ fun AddToPlaylistDialog(
                     label = { Text(t("New playlist", "Nueva playlist")) },
                     singleLine = true,
                     trailingIcon = {
-                        IconButton(
-                            enabled = newName.isNotBlank(),
-                            onClick = {
-                                val name = PlaylistStore.sanitize(newName)
-                                PlaylistStore.addSongs(name, songs)
-                                onAdded(name)
-                                onDismiss()
-                            },
-                        ) { Icon(Icons.Rounded.Add, contentDescription = t("Create", "Crear")) }
+                        IconButton(enabled = newName.isNotBlank(), onClick = { takeNewName() }) {
+                            Icon(Icons.Rounded.Add, contentDescription = t("Create", "Crear"))
+                        }
                     },
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(t("Close", "Cerrar")) } },
+        confirmButton = {
+            TextButton(
+                enabled = chosen.isNotEmpty() || newName.isNotBlank(),
+                onClick = {
+                    takeNewName() // por si se escribió el nombre sin tocar "+"
+                    val names = chosen.toList()
+                    names.forEach { PlaylistStore.addSongs(it, songs) }
+                    if (names.isNotEmpty()) onAdded(names)
+                    onDismiss()
+                },
+            ) { Text(if (chosen.size > 1) t("Add (${chosen.size})", "Añadir (${chosen.size})") else t("Add", "Añadir")) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(t("Cancel", "Cancelar")) } },
     )
+}
+
+@Composable
+private fun PlaylistCheckRow(name: String, detail: String, checked: Boolean, enabled: Boolean = true, onToggle: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .toggleable(value = checked, enabled = enabled, role = Role.Checkbox, onValueChange = { onToggle() })
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Checkbox(checked = checked, onCheckedChange = null, enabled = enabled)
+        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+            Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
 }
 
 // ---------------- Varios ----------------
