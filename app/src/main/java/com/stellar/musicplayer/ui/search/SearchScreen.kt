@@ -220,7 +220,6 @@ fun SearchScreen(vm: PlayerViewModel, isTop: Boolean, onBack: () -> Unit, onOpen
                         SongRow(
                             s, vm, isCurrent = s.id == player.song?.id,
                             onClick = { hideKeyboard(); vm.playSongs(songs, i); onOpenPlayer() },
-                            marqueeTitle = true,
                         )
                     }
                 }

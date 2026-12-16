@@ -226,6 +226,12 @@ fun MiniPlayer(vm: PlayerViewModel, onOpen: () -> Unit) {
 
 // ---------------- Filas de canciones ----------------
 
+/**
+ * Texto de una línea que se desplaza si no cabe, para poder leerlo completo. Si cabe, no se mueve.
+ * Se repite mientras la fila esté a la vista (por defecto basicMarquee se detiene a las 3 vueltas).
+ */
+private fun Modifier.rowMarquee() = basicMarquee(iterations = Int.MAX_VALUE)
+
 @Composable
 fun SongRow(
     song: Song,
@@ -236,8 +242,6 @@ fun SongRow(
     trailing: (@Composable () -> Unit)? = null,
     /** Línea extra debajo (p. ej. "¿Por qué esta canción?" en los mixes). */
     note: String? = null,
-    /** Título largo desplazándose en una línea (marquee) en vez de cortarse con "…". */
-    marqueeTitle: Boolean = false,
 ) {
     var menu by remember { mutableStateOf(false) }
     var playlistDialog by remember { mutableStateOf(false) }
@@ -259,15 +263,15 @@ fun SongRow(
                 .padding(horizontal = 12.dp)
         ) {
             Text(
-                song.title, maxLines = 1,
-                overflow = if (marqueeTitle) TextOverflow.Clip else TextOverflow.Ellipsis,
-                modifier = if (marqueeTitle) Modifier.basicMarquee() else Modifier,
+                song.title, maxLines = 1, overflow = TextOverflow.Clip,
+                modifier = Modifier.rowMarquee(),
                 color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                 fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal,
             )
             Text(
                 "${song.artist} · ${formatDuration(song.durationMs)}",
-                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                maxLines = 1, overflow = TextOverflow.Clip,
+                modifier = Modifier.rowMarquee(),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

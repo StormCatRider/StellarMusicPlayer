@@ -105,6 +105,8 @@
 - **Elegir carpetas** en Ajustes: árbol con casillas; excluir una carpeta excluye sus subcarpetas (`excludedFolders`).
 - Duración mínima configurable, para ocultar notas de voz.
 
+- **Texto largo en las filas de canciones** (`SongRow`): título y artista se desplazan (`rowMarquee`) si no caben, en todas las listas, mientras la fila esté a la vista.
+
 ### Inicio, mixes y gustos
 - **Búsqueda (v1.7):** botón 🔍 en Inicio → `ui/search/SearchScreen.kt` (capa). Busca en canciones, álbumes y artistas, sin acentos ni mayúsculas, por todas las palabras.
   - Orden: álbumes, artistas, canciones. Tocar un álbum o artista **abre su página** ahí mismo (reusa `AlbumDetail`/`ArtistDetail` de la Biblioteca); solo las canciones reproducen. En la búsqueda de la Biblioteca, la pestaña Canciones también muestra los álbumes que coinciden.
@@ -344,3 +346,4 @@ app/src/main/java/com/stellar/musicplayer/
 | 1.1.12 | — | Búsqueda: álbumes y artistas se abren; ya no se abre una canción sin querer al teclear; la búsqueda y los mixes ya no tapan Cola, Favoritos, etc.; atrás cierra la canción antes que el álbum abierto en la Biblioteca |
 | 1.1.13 | — | Editor de etiquetas: guarda en la canción correcta aunque cambie la que suena, y los cambios se ven al terminar |
 | 1.1.14 | — | Editor de etiquetas: los cambios en WAV se conservan; aviso claro en OPUS |
+| 1.1.15 | — | Títulos y artistas largos se desplazan en todas las listas de canciones (Biblioteca, Cola, Favoritos, mixes y búsqueda) y sin detenerse; antes solo el título en la búsqueda de Inicio, 3 vueltas |
