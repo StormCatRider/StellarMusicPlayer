@@ -133,14 +133,17 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         controller?.let { it.shuffleModeEnabled = !it.shuffleModeEnabled }
     }
 
-    fun cycleRepeat() {
-        controller?.let {
-            it.repeatMode = when (it.repeatMode) {
-                Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
-                Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
-                else -> Player.REPEAT_MODE_OFF
-            }
+    /** No → toda la cola → esta canción → no. Devuelve el modo nuevo (null si no hay conexión). */
+    fun cycleRepeat(): Int? {
+        val c = controller ?: return null
+        val next = when (c.repeatMode) {
+            Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
+            Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
+            else -> Player.REPEAT_MODE_OFF
         }
+        c.repeatMode = next
+        _state.update { it.copy(repeatMode = next) }
+        return next
     }
 
     fun playSongs(songs: List<Song>, startIndex: Int = 0, shuffle: Boolean = false) {

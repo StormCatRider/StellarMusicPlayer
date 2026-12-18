@@ -112,6 +112,8 @@ class PlaybackService : MediaLibraryService() {
         audioSessionId = Util.generateAudioSessionIdV21(this)
         AudioEffects.attach(audioSessionId)
         player = createPlayer(SettingsStore.state.value.hifiMode)
+        // El modo de repetición elegido sigue igual aunque Android haya cerrado el servicio
+        player.repeatMode = SettingsStore.loadRepeatMode()
         QueueOrder.player = player
         AudioEffects.volumeHook = { player.volume = baseVolume * AudioEffects.duck }
 
@@ -276,6 +278,8 @@ class PlaybackService : MediaLibraryService() {
             if (!isPlaying) saveSnapshot()
             updateWidget()
         }
+
+        override fun onRepeatModeChanged(repeatMode: Int) = SettingsStore.saveRepeatMode(repeatMode)
 
         override fun onTimelineChanged(timeline: Timeline, reason: Int) {
             if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) saveSnapshot()

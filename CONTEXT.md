@@ -1,7 +1,7 @@
 # CONTEXT.md — Stellar Music Player
 
 > **Para chats nuevos:** adjunta este archivo al inicio para continuar el proyecto sin repetir todo.
-> Última actualización: 15 dic 2026 · v1.1.17 (PR #25, rama `varias-playlists`). Hasta el PR #24 (v1.1.16) ya está en `main`.
+> Última actualización: 18 dic 2026 · v1.1.18 (rama `repetir-arreglo`). Hasta el PR #25 (v1.1.17) ya está en `main`.
 
 ---
 
@@ -80,6 +80,8 @@
 ## 5. Funciones
 
 ### Reproducción y audio
+
+- **Repetir:** no → toda la cola → esta canción. El modo se guarda (`SettingsStore.saveRepeatMode`, prefs `stellar_snapshot`) y el servicio lo restaura al crearse. En la pantalla de canción: aviso breve al tocar y puntito bajo el ícono cuando está activo ("no" y "toda la cola" usan el mismo ícono).
 - **Media3 `MediaLibraryService`:** notificación, pantalla de bloqueo, botones Bluetooth, **Android Auto** (`BrowseTree`) y `onPlaybackResumption`.
 - **Cola (orden real):** muestra el orden en que REALMENTE van a sonar (con aleatorio usa el orden del timeline, `QueueOrder.playOrder`), no el de la lista.
   - Se reordena **arrastrando** el asa ≡; con aleatorio se reemplaza el orden aleatorio por uno propio (`ShuffleOrder.DefaultShuffleOrder`) sin cortar la canción.

@@ -414,12 +414,37 @@ fun PlayerScreen(
                 IconButton(onClick = vm::next, modifier = Modifier.size(56.dp)) {
                     Icon(Icons.Rounded.SkipNext, t("Next", "Siguiente"), modifier = Modifier.size(38.dp))
                 }
-                IconButton(onClick = vm::cycleRepeat) {
-                    Icon(
-                        if (state.repeatMode == Player.REPEAT_MODE_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
-                        t("Repeat", "Repetir"),
-                        tint = if (state.repeatMode != Player.REPEAT_MODE_OFF) scheme.primary else scheme.onSurfaceVariant,
-                    )
+                IconButton(onClick = {
+                    val mode = vm.cycleRepeat() ?: return@IconButton
+                    // Aviso breve: "toda la cola" y "no" usan el mismo ícono, así queda claro qué se eligió
+                    scope.launch {
+                        snackbar.currentSnackbarData?.dismiss()
+                        snackbar.showSnackbar(
+                            when (mode) {
+                                Player.REPEAT_MODE_ALL -> t("Repeat: whole queue", "Repetir: toda la cola")
+                                Player.REPEAT_MODE_ONE -> t("Repeat: this song", "Repetir: esta canción")
+                                else -> t("Repeat: off", "Repetir: desactivado")
+                            },
+                            duration = SnackbarDuration.Short,
+                        )
+                    }
+                }) {
+                    val repeatOn = state.repeatMode != Player.REPEAT_MODE_OFF
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(
+                            if (state.repeatMode == Player.REPEAT_MODE_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
+                            t("Repeat", "Repetir"),
+                            tint = if (repeatOn) scheme.primary else scheme.onSurfaceVariant,
+                        )
+                        // Puntito de "activado" (se ve aunque el color del tema se parezca al gris)
+                        Box(
+                            Modifier
+                                .padding(top = 2.dp)
+                                .size(4.dp)
+                                .clip(CircleShape)
+                                .background(if (repeatOn) scheme.primary else Color.Transparent)
+                        )
+                    }
                 }
             }
             Text(
