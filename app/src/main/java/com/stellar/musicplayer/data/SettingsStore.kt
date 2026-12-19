@@ -282,6 +282,13 @@ object SettingsStore {
             .apply()
     }
 
+    /** Modo de repetición (Player.REPEAT_MODE_*): se guarda aparte para que no se pierda si el servicio se reinicia. */
+    fun saveRepeatMode(mode: Int) {
+        snapPrefs.edit().putInt("repeat", mode).apply()
+    }
+
+    fun loadRepeatMode(): Int = snapPrefs.getInt("repeat", 0)
+
     fun loadSnapshot(): PlaybackSnapshot? {
         val ids = snapPrefs.getString("ids", "")!!.split(',').mapNotNull { it.toLongOrNull() }
         if (ids.isEmpty()) return null
