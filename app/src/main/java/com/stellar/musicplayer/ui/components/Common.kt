@@ -349,11 +349,17 @@ fun AddToPlaylistDialog(
     songs: List<Song>,
     /** Nombres de las playlists a las que se añadieron. */
     onAdded: (List<String>) -> Unit = {},
+    /** Nombre que ya sale escrito para la playlist nueva. */
+    suggestedName: String = "",
+    /** Con varias canciones: no repetir las que la playlist ya tiene. */
+    skipDuplicates: Boolean = false,
+    /** Aviso debajo del nombre. */
+    note: String? = null,
     onDismiss: () -> Unit,
 ) {
     val playlists by PlaylistStore.playlists.collectAsState()
     val single = songs.singleOrNull()
-    var newName by remember { mutableStateOf("") }
+    var newName by remember { mutableStateOf(suggestedName) }
     // En el orden en que se marcan: la última queda como la del botón rápido
     val chosen = remember { mutableStateListOf<String>() }
     // Las nuevas se crean hasta confirmar, para no dejar playlists vacías al cancelar
@@ -389,7 +395,11 @@ fun AddToPlaylistDialog(
                             if (already) t("Already added", "Ya está") else t("${p.paths.size} songs", "${p.paths.size} canciones"),
                             checked = already || p.name in chosen,
                             enabled = !already,
-                        ) { if (!chosen.remove(p.name)) chosen.add(p.name) }
+                        ) {
+                            if (!chosen.remove(p.name)) chosen.add(p.name)
+                            // Eligió una que ya existe: no crear además la sugerida
+                            if (newName == suggestedName) newName = ""
+                        }
                     }
                 }
                 OutlinedTextField(
@@ -404,6 +414,14 @@ fun AddToPlaylistDialog(
                     },
                     modifier = Modifier.fillMaxWidth(),
                 )
+                if (note != null) {
+                    Text(
+                        note, maxLines = 4, overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
             }
         },
         confirmButton = {
@@ -412,7 +430,7 @@ fun AddToPlaylistDialog(
                 onClick = {
                     takeNewName() // por si se escribió el nombre sin tocar "+"
                     val names = chosen.toList()
-                    names.forEach { PlaylistStore.addSongs(it, songs) }
+                    names.forEach { PlaylistStore.addSongs(it, songs, skipDuplicates) }
                     if (names.isNotEmpty()) onAdded(names)
                     onDismiss()
                 },

@@ -14,6 +14,9 @@ Está hecho en **Kotlin + Jetpack Compose + Media3 (ExoPlayer)**.
 
 ## Novedades recientes
 
+- **Filtro Hi-Fi** (1.1.19): encuentra tu música *Sin pérdida* o *Hi-Res* desde la búsqueda o la pestaña Hi-Fi de la Biblioteca.
+- **Lista rápida** (1.1.19): marca carpetas completas, quita las canciones que no quieras y reprodúcelas, mándalas a la cola o guárdalas. La playlist añade sola lo nuevo de esas carpetas.
+- **Etiquetas** (1.1.19): los cambios se ven en Stellar aunque Android tarde en actualizarlos.
 - **Varias playlists a la vez** (1.1.17): marca todas las playlists que quieras al añadir una canción.
 - **Barras de progreso** (1.1.16): Clásica, Fina, Onda, Forma del sonido y un Gatito que camina y se sienta en pausa. Se eligen en *Ajustes → Aspecto*.
 - **Botón rápido de playlist** (1.1.16): un toque añade a la última playlist usada, con Deshacer; mantener presionado abre la lista.

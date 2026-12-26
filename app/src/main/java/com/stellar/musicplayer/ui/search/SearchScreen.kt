@@ -54,11 +54,16 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.stellar.musicplayer.data.Artist
+import com.stellar.musicplayer.data.AudioQualityIndex
+import com.stellar.musicplayer.data.HifiFilter
 import com.stellar.musicplayer.data.MusicRepository
+import com.stellar.musicplayer.data.Song
 import com.stellar.musicplayer.ui.PlayerViewModel
 import com.stellar.musicplayer.ui.components.Artwork
 import com.stellar.musicplayer.ui.components.EmptyMessage
+import com.stellar.musicplayer.ui.components.HifiFilterRow
 import com.stellar.musicplayer.ui.components.MiniPlayer
+import com.stellar.musicplayer.ui.components.PlayShuffleRow
 import com.stellar.musicplayer.ui.components.SongRow
 import com.stellar.musicplayer.ui.components.TypingGuard
 import com.stellar.musicplayer.ui.components.ignoreTapsWhileTyping
@@ -76,6 +81,7 @@ private fun norm(s: String): String =
 /**
  * Búsqueda global: canciones, álbumes y artistas (sin acentos ni mayúsculas).
  * Álbumes y artistas se abren aquí mismo; atrás regresa a los resultados.
+ * Con el filtro Hi-Fi puesto y sin escribir nada, salen todas las canciones de esa calidad.
  * [isTop]: false si hay otra capa encima (canción, coche), para no robarle el botón atrás.
  */
 @Composable
@@ -83,6 +89,8 @@ fun SearchScreen(vm: PlayerViewModel, isTop: Boolean, onBack: () -> Unit, onOpen
     val lib by MusicRepository.library.collectAsState()
     val player by vm.state.collectAsState()
     var query by rememberSaveable { mutableStateOf("") }
+    var hifi by rememberSaveable { mutableStateOf<HifiFilter?>(null) }
+    val quality by AudioQualityIndex.state.collectAsState()
     var openAlbum by rememberSaveable { mutableStateOf<Long?>(null) }
     var openArtist by rememberSaveable { mutableStateOf<String?>(null) }
     val guard = remember { TypingGuard(initialMs = 800) }
@@ -91,29 +99,38 @@ fun SearchScreen(vm: PlayerViewModel, isTop: Boolean, onBack: () -> Unit, onOpen
     val keyboard = LocalSoftwareKeyboardController.current
     val focus = remember { FocusRequester() }
     // Solo al abrir: si se regresa a una búsqueda ya hecha, no sacar el teclado
-    LaunchedEffect(Unit) { if (query.isEmpty()) runCatching { focus.requestFocus() } }
+    LaunchedEffect(Unit) { if (query.isEmpty() && hifi == null) runCatching { focus.requestFocus() } }
 
     val q = remember(query) { norm(query.trim()) }
     // Al cambiar el texto, volver arriba (si no, la lista se queda a la mitad)
-    var scrolledFor by rememberSaveable { mutableStateOf("") }
-    LaunchedEffect(q) {
-        if (q != scrolledFor) {
-            scrolledFor = q
+    var scrolledFor by rememberSaveable { mutableStateOf("|null") }
+    LaunchedEffect(q, hifi) {
+        val now = "$q|$hifi"
+        if (now != scrolledFor) {
+            scrolledFor = now
             listState.scrollToItem(0)
         }
     }
     val words = remember(q) { q.split(' ').filter { it.isNotBlank() } }
     fun matches(text: String) = words.isNotEmpty() && words.all { norm(text).contains(it) }
 
-    val songs = remember(lib, words) {
-        if (words.isEmpty()) emptyList()
-        else lib.songs.filter { matches("${it.title} ${it.artist} ${it.album}") }.take(100)
+    // Sin filtro no cambia mientras se revisan los archivos, para no rehacer las listas
+    val byId = if (hifi != null) quality.byId else emptyMap()
+    fun passes(song: Song) = hifi?.accepts(byId[song.id]) ?: true
+
+    val songs = remember(lib, words, hifi, byId) {
+        when {
+            hifi != null -> lib.songs.filter { passes(it) && (words.isEmpty() || matches("${it.title} ${it.artist} ${it.album}")) }
+            words.isEmpty() -> emptyList()
+            else -> lib.songs.filter { matches("${it.title} ${it.artist} ${it.album}") }.take(100)
+        }
     }
-    val albums = remember(lib, words) {
-        if (words.isEmpty()) emptyList() else lib.albums.filter { matches("${it.title} ${it.artist}") }.take(20)
+    // Con filtro, solo los que tienen al menos una canción de esa calidad
+    val albums = remember(lib, words, hifi, byId) {
+        if (words.isEmpty()) emptyList() else lib.albums.filter { matches("${it.title} ${it.artist}") && it.songs.any(::passes) }.take(20)
     }
-    val artists = remember(lib, words) {
-        if (words.isEmpty()) emptyList() else lib.artists.filter { matches(it.name) }.take(20)
+    val artists = remember(lib, words, hifi, byId) {
+        if (words.isEmpty()) emptyList() else lib.artists.filter { matches(it.name) && it.songs.any(::passes) }.take(20)
     }
 
     // Detalle abierto desde los resultados (el álbum puede abrirse desde el artista)
@@ -175,6 +192,7 @@ fun SearchScreen(vm: PlayerViewModel, isTop: Boolean, onBack: () -> Unit, onOpen
                         .focusRequester(focus),
                 )
             }
+            HifiFilterRow(hifi, onSelect = { hideKeyboard(); hifi = if (hifi == it) null else it })
 
             LazyColumn(
                 Modifier
@@ -184,7 +202,16 @@ fun SearchScreen(vm: PlayerViewModel, isTop: Boolean, onBack: () -> Unit, onOpen
                 contentPadding = PaddingValues(bottom = 12.dp),
             ) {
                 when {
-                    words.isEmpty() -> item { EmptyMessage(t("Type to search your ${lib.songs.size} songs", "Escribe para buscar en tus ${lib.songs.size} canciones")) }
+                    hifi != null && songs.isEmpty() && albums.isEmpty() && artists.isEmpty() -> item {
+                        EmptyMessage(
+                            when {
+                                quality.working -> t("Looking for songs…", "Buscando canciones…")
+                                words.isEmpty() -> t("You don't have songs of this quality", "No tienes canciones de esta calidad")
+                                else -> t("Nothing found for \"$query\" in this quality", "No encontré nada con \"$query\" en esta calidad")
+                            }
+                        )
+                    }
+                    words.isEmpty() && hifi == null -> item { EmptyMessage(t("Type to search your ${lib.songs.size} songs", "Escribe para buscar en tus ${lib.songs.size} canciones")) }
                     songs.isEmpty() && albums.isEmpty() && artists.isEmpty() ->
                         item { EmptyMessage(t("Nothing found for \"$query\"", "No encontré nada con \"$query\"")) }
                 }
@@ -216,6 +243,12 @@ fun SearchScreen(vm: PlayerViewModel, isTop: Boolean, onBack: () -> Unit, onOpen
                 }
                 if (songs.isNotEmpty()) {
                     item { Section(t("Songs (${songs.size})", "Canciones (${songs.size})")) }
+                    if (hifi != null) item {
+                        PlayShuffleRow(
+                            { hideKeyboard(); vm.playSongs(songs) },
+                            { hideKeyboard(); vm.playSongs(songs, shuffle = true) },
+                        )
+                    }
                     itemsIndexed(songs, key = { _, s -> s.id }) { i, s ->
                         SongRow(
                             s, vm, isCurrent = s.id == player.song?.id,

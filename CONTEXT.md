@@ -1,7 +1,7 @@
 # CONTEXT.md — Stellar Music Player
 
 > **Para chats nuevos:** adjunta este archivo al inicio para continuar el proyecto sin repetir todo.
-> Última actualización: 18 dic 2026 · v1.1.18 (rama `repetir-arreglo`). Hasta el PR #25 (v1.1.17) ya está en `main`.
+> Última actualización: 26 dic 2026 · v1.1.19 (rama `hifi-y-listas-por-carpeta`). Hasta el PR #26 (v1.1.18) ya está en `main`.
 
 ---
 
@@ -115,6 +115,12 @@
 - MediaStore: canciones, álbumes, artistas, géneros, **explorador de carpetas** jerárquico, playlists `.m3u` (importar y exportar) y búsqueda.
 - **Elegir carpetas** en Ajustes: árbol con casillas; excluir una carpeta excluye sus subcarpetas (`excludedFolders`).
 - Duración mínima configurable, para ocultar notas de voz.
+- **La biblioteca se relee sola** cuando cambia la música del teléfono (`ContentObserver` en `MusicRepository.watchPhone`, espera 4 s sin cambios).
+- **Filtro Hi-Fi** (`data/AudioQualityIndex.kt`, `ui/components/HifiFilterRow.kt`): **Sin pérdida** (FLAC, WAV, ALAC…, incluye Hi-Res) y **Hi-Res** (criterio del sello dorado). Está en la búsqueda de Inicio (sin escribir nada salen todas) y en la pestaña **Hi-Fi** de la Biblioteca.
+  - MediaStore no da bits ni kHz: se abre cada archivo una vez, al usar el filtro por primera vez, y se guarda en `filesDir/audio_quality.txt` (calidad, tamaño, ruta). Los formatos con pérdida no se abren; M4A sí (puede ser ALAC).
+- **Lista rápida** (`ui/library/QuickListScreen.kt`, lógica en `data/FolderSelection.kt`): árbol con casillas de tres estados; se marcan carpetas completas y se abren para quitar canciones. Acciones: Reproducir, Aleatorio, A la cola y Guardar en playlists.
+  - Se abre desde Biblioteca → Carpetas (botón o mantener presionada una carpeta) y Playlists → "Desde carpetas".
+  - **Playlists que siguen carpetas:** al guardar, lo nuevo de las carpetas marcadas se añade solo. Regla `FolderFollow` en `<nombre>.follow` junto al `.m3u`: `marks` (carpetas sí/no, manda la más cercana) y `seen` (las que ya estaban; por eso las quitadas no regresan). `PlaylistStore.keepFollowing` la aplica cuando cambia la biblioteca. "Dejar de seguir" está en el detalle de la playlist.
 
 - **Texto largo en las filas de canciones** (`SongRow`): título y artista se desplazan (`rowMarquee`) si no caben, en todas las listas, mientras la fila esté a la vista.
 
@@ -146,6 +152,8 @@
   - Se guarda como `.lrc` junto al audio. Requiere "Acceso a todos los archivos".
 - **Editor de etiquetas y portada** dentro del archivo (jaudiotagger con `setAndroid(true)`): título, artista, álbum, artista del álbum, género, año, pista y portada.
   - Edita una **copia en caché** y escribe el resultado encima del original (mismo archivo, mismo id de MediaStore). Espera a que Android lo vuelva a leer antes de refrescar la biblioteca, y actualiza la cola (`QueueOrder.refresh`).
+  - **Si Android sigue con los datos viejos** (`TagWriter.refreshLibrary`): se cambia la fecha del archivo y se vuelve a pedir la lectura; si ni así, Stellar recuerda lo editado (`data/TagOverrides.kt`) y lo pone encima de MediaStore mientras el archivo no cambie. Otras apps pueden seguir viendo lo viejo.
+  - El editor se llena con lo que dice el **archivo**, no MediaStore.
   - Si la canción está sonando, `QueueOrder.withSongReleased` la suelta un momento y sigue en el mismo segundo.
   - Formatos: MP3, FLAC, M4A, OGG y WAV. **OPUS no** (jaudiotagger no lo lee; sale un aviso).
   - Los editores de etiquetas y de letra guardan la canción con la que se abrieron (antes, si empezaba otra, se escribía en la otra).
@@ -324,6 +332,7 @@ app/src/main/java/com/stellar/musicplayer/
 - La cola no se desplaza sola al arrastrar cerca del borde de la pantalla.
 - La pila de navegación de la Biblioteca se pierde al rotar la pantalla.
 - **Falta probar en el Pixel:** Android Auto, bit-perfect con DAC, editor de etiquetas en distintos formatos y modo coche real.
+- **De 1.1.19 falta probar en teléfono:** filtro Hi-Fi con muchas canciones, playlists que siguen carpetas y etiquetas cuando Android no relee.
 - **De 1.1.16 y 1.1.17 también falta probar en teléfono:** gestos que empiezan sobre las barras nuevas, forma del sonido con FLAC Hi-Res y canciones largas, luz de los bordes en pantallas cuadradas (Android 10/11 y 12+) y marcar varias playlists con el teclado abierto. Si un teléfono con Android 12+ reporta mal su esquina, la idea es un ajuste para forzar esquinas rectas.
 
 ## 9. Ideas pendientes
@@ -366,3 +375,5 @@ app/src/main/java/com/stellar/musicplayer/
 | 1.1.15 | #23 | Títulos y artistas largos se desplazan en todas las listas de canciones (Biblioteca, Cola, Favoritos, mixes y búsqueda) y sin detenerse; antes solo el título en la búsqueda de Inicio, 3 vueltas |
 | 1.1.16 | #24 | Barras de progreso nuevas (Fina, Onda, Forma del sonido y Gatito que se sienta en pausa); botón rápido de playlist con Deshacer; icono de notificación nuevo (orejas y ecualizador); la luz de los bordes llega a la esquina en pantallas cuadradas |
 | 1.1.17 | #25 | Añadir una canción a varias playlists a la vez, con casillas |
+| 1.1.18 | #26 | Repetir: se guarda el modo y se ve claro cuál está activo |
+| 1.1.19 | — | Filtro Hi-Fi (Sin pérdida / Hi-Res) en la búsqueda y la Biblioteca; lista rápida por carpetas; playlists que siguen carpetas; la biblioteca se relee sola; las etiquetas editadas se ven aunque Android no las actualice |

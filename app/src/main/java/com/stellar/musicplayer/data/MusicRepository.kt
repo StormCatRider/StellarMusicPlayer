@@ -3,12 +3,21 @@ package com.stellar.musicplayer.data
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.database.ContentObserver
+import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.provider.MediaStore
 import androidx.core.content.ContextCompat
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -37,7 +46,32 @@ object MusicRepository {
 
     fun init(context: Context) {
         app = context.applicationContext
+        watchPhone()
     }
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private var rescan: Job? = null
+
+    /**
+     * Vuelve a leer la música cuando cambia en el teléfono (canciones nuevas o borradas).
+     * Espera a que pasen unos segundos sin cambios: al copiar un disco llegan muchos avisos seguidos.
+     */
+    private fun watchPhone() {
+        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean, uri: Uri?) {
+                if (!loaded) return
+                rescan?.cancel()
+                rescan = scope.launch {
+                    delay(RESCAN_DELAY_MS)
+                    // Aparte: si llega otro aviso, se cancela la espera pero no una lectura ya empezada
+                    scope.launch { runCatching { scan() } }
+                }
+            }
+        }
+        runCatching { app.contentResolver.registerContentObserver(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, true, observer) }
+    }
+
+    private const val RESCAN_DELAY_MS = 4_000L
 
     fun audioPermission(): String =
         if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO
@@ -157,7 +191,7 @@ object MusicRepository {
                 )
             }
         }
-        return out.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.title })
+        return TagOverrides.apply(out).sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.title })
     }
 
     /** Android 10 no tiene la columna GENRE: se consulta la tabla de géneros. */
