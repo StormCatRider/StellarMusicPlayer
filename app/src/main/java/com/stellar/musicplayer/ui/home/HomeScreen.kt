@@ -88,7 +88,7 @@ fun HomeScreen(
     onOpenPlayer: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenStats: () -> Unit,
-    onOpenWrapped: () -> Unit,
+    onOpenYearSummary: () -> Unit,
     onOpenCar: () -> Unit,
     onOpenMix: (Mix) -> Unit,
     onOpenSearch: () -> Unit = {},
@@ -246,7 +246,7 @@ fun HomeScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     InfoTile("$weekMinutes min", t("listened this week", "escuchados esta semana"), Modifier.weight(1f), onOpenStats)
-                    InfoTile("Wrapped ${LocalDate.now().year}", t("your year on Stellar", "tu año en Stellar"), Modifier.weight(1f), onOpenWrapped)
+                    InfoTile(t("My ${LocalDate.now().year}", "Mi ${LocalDate.now().year}"), t("your year on Stellar", "tu año en Stellar"), Modifier.weight(1f), onOpenYearSummary)
                 }
             }
 

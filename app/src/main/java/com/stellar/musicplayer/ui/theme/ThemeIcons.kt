@@ -12,11 +12,11 @@ import com.stellar.musicplayer.data.SettingsStore
  * El icono del lanzador se cambia activando un activity-alias distinto (uno por tema).
  */
 object ThemeIcons {
-    private val themed = listOf("walkman", "normal_dark", "normal_light", "classic", "pastel", "cyberpunk", "midnight", "ocean", "forest", "sunset", "sakura", "mono", "amber")
+    private val themed = listOf("ember", "normal_dark", "normal_light", "classic", "pastel", "cyberpunk", "midnight", "ocean", "forest", "sunset", "sakura", "mono", "amber")
 
     /** Logo dentro de la app para un tema (los temas propios usan el original). */
     fun logoFor(themeId: String): Int = when (themeId) {
-        "walkman" -> R.drawable.logo_walkman
+        "ember" -> R.drawable.logo_ember
         "normal_dark" -> R.drawable.logo_normal_dark
         "normal_light" -> R.drawable.logo_normal_light
         "classic" -> R.drawable.logo_classic
@@ -40,8 +40,8 @@ object ThemeIcons {
      */
     fun apply(context: Context) {
         val s = SettingsStore.state.value
-        val target = if (s.themedIcon && s.themeId in themed) "Launcher_${s.themeId}" else "LauncherDefault"
-        val all = listOf("LauncherDefault") + themed.map { "Launcher_$it" }
+        val target = if (s.themedIcon && s.themeId in themed) "Launcher_${s.themeId}" else "LauncherMain"
+        val all = listOf("LauncherMain") + themed.map { "Launcher_$it" }
         val pm = context.packageManager
         runCatching {
             // Primero activar el nuevo, luego desactivar los demás (nunca quedarse sin icono)

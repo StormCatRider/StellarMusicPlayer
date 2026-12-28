@@ -83,10 +83,10 @@ import com.stellar.musicplayer.ui.search.SearchScreen
 import com.stellar.musicplayer.ui.settings.SettingsScreen
 import com.stellar.musicplayer.ui.sound.SoundScreen
 import com.stellar.musicplayer.ui.stats.StatsScreen
-import com.stellar.musicplayer.ui.stats.WrappedScreen
+import com.stellar.musicplayer.ui.stats.YearSummaryScreen
 
 /**
- * La cruz, con Inicio al centro (como el Walkman):
+ * La cruz, con Inicio al centro:
  *
  *                   SONIDO   (↓ estando arriba en Inicio)
  *   FAVORITOS (→)   INICIO   COLA (←)
@@ -105,7 +105,7 @@ fun StellarRoot(vm: PlayerViewModel, carRequested: Boolean, onCarRequestHandled:
     var showPlayer by rememberSaveable { mutableStateOf(false) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var showStats by rememberSaveable { mutableStateOf(false) }
-    var showWrapped by rememberSaveable { mutableStateOf(false) }
+    var showYearSummary by rememberSaveable { mutableStateOf(false) }
     var manualCar by rememberSaveable { mutableStateOf(false) }
     var showSearch by rememberSaveable { mutableStateOf(false) }
     var openMix by remember { mutableStateOf<Mix?>(null) }
@@ -140,7 +140,7 @@ fun StellarRoot(vm: PlayerViewModel, carRequested: Boolean, onCarRequestHandled:
     BackHandler(enabled = showPlayer) { showPlayer = false }
     BackHandler(enabled = showStats) { showStats = false }
     BackHandler(enabled = showSettings) { showSettings = false }
-    BackHandler(enabled = showWrapped) { showWrapped = false }
+    BackHandler(enabled = showYearSummary) { showYearSummary = false }
     BackHandler(enabled = showCar) { manualCar = false; CarMode.exit() }
 
     val playerState by vm.state.collectAsState()
@@ -169,7 +169,7 @@ fun StellarRoot(vm: PlayerViewModel, carRequested: Boolean, onCarRequestHandled:
                         onOpenPlayer = openPlayer,
                         onOpenSettings = { showSettings = true },
                         onOpenStats = { showStats = true },
-                        onOpenWrapped = { showWrapped = true },
+                        onOpenYearSummary = { showYearSummary = true },
                         onOpenCar = { manualCar = true },
                         onOpenMix = { openMix = it },
                         onOpenSearch = { showSearch = true },
@@ -205,13 +205,13 @@ fun StellarRoot(vm: PlayerViewModel, carRequested: Boolean, onCarRequestHandled:
                 )
             }
             Overlay(showStats, slideInHorizontally { it } + fadeIn(), slideOutHorizontally { it } + fadeOut()) {
-                StatsScreen(onBack = { showStats = false }, onOpenWrapped = { showWrapped = true })
+                StatsScreen(onBack = { showStats = false }, onOpenYearSummary = { showYearSummary = true })
             }
             Overlay(showSettings, slideInHorizontally { it } + fadeIn(), slideOutHorizontally { it } + fadeOut()) {
                 SettingsScreen(onBack = { showSettings = false })
             }
-            Overlay(showWrapped, fadeIn(), fadeOut()) {
-                WrappedScreen(onClose = { showWrapped = false })
+            Overlay(showYearSummary, fadeIn(), fadeOut()) {
+                YearSummaryScreen(onClose = { showYearSummary = false })
             }
             Overlay(showCar, fadeIn(), fadeOut()) {
                 CarModeScreen(vm, onExit = { manualCar = false; CarMode.exit() })

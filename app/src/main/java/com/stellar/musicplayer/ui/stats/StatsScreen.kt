@@ -53,7 +53,7 @@ import com.stellar.musicplayer.ui.components.SelectableChip
 
 /** Estadísticas: tiempo, racha, horas, tops y descubrimientos. */
 @Composable
-fun StatsScreen(onBack: () -> Unit, onOpenWrapped: () -> Unit) {
+fun StatsScreen(onBack: () -> Unit, onOpenYearSummary: () -> Unit) {
     var period by rememberSaveable { mutableStateOf(StatsPeriod.MONTH) }
     val version by StatsDb.version.collectAsState()
     val stats by produceState(StatsSummary(), period, version) {
@@ -79,10 +79,10 @@ fun StatsScreen(onBack: () -> Unit, onOpenWrapped: () -> Unit) {
         }
         LazyColumn(Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp)) {
             item {
-                Button(onClick = onOpenWrapped, modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
+                Button(onClick = onOpenYearSummary, modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
                     Icon(Icons.Rounded.AutoAwesome, null)
                     Spacer(Modifier.width(8.dp))
-                    Text(t("See my Wrapped", "Ver mi Wrapped"))
+                    Text(t("See my year in music", "Ver mi año en música"))
                 }
             }
             if (stats.plays == 0) {

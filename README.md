@@ -1,6 +1,6 @@
 # Stellar Music Player
 
-Reproductor de música personal, 100 % offline, para Android. Su diseño está inspirado en el Walkman de Sony.
+Reproductor de música personal, 100 % offline, para Android. Se maneja con gestos, en forma de cruz, y su mascota es un gato.
 Está hecho en **Kotlin + Jetpack Compose + Media3 (ExoPlayer)**.
 
 ## Cómo compilar
@@ -32,9 +32,9 @@ El historial completo está en [CONTEXT.md](CONTEXT.md).
 - **Vinilo girando** con el gatito dormido cuando pausas.
 - **Modo Hi-Fi** con bit-perfect por DAC USB (Android 14+) e indicador de la salida real.
 - **Letras**: escribir, pegar, importar .lrc o sincronizar tocando.
-- **Editor de etiquetas y portadas**, **estadísticas**, **Wrapped** compartible, **normalización ReplayGain**, **elegir carpetas** y **modo coche** por Bluetooth.
+- **Editor de etiquetas y portadas**, **estadísticas**, **resumen del año** compartible, **normalización ReplayGain**, **elegir carpetas** y **modo coche** por Bluetooth.
 
-## Navegación en cruz (estilo Walkman)
+## Navegación en cruz
 
 ```
                  ↓ desliza abajo
@@ -59,7 +59,7 @@ Para volver haz el movimiento contrario, o usa la flecha o el botón atrás. El 
 | Biblioteca | Canciones, álbumes, artistas, géneros, **explorador de carpetas**, playlists y búsqueda |
 | Reproducción | Gapless, aleatorio, repetir (todo/una), cola editable (arrastrar, quitar y deshacer) y guardar la cola como playlist |
 | Info técnica | Códec · kHz · bits · kbps y sello **Hi-Res** (más de 48 kHz o más de 16 bits, sin pérdida) |
-| Fondo | Toma el color de la portada, como el Walkman |
+| Fondo | Toma el color de la portada |
 | Letras | `.lrc` sincronizadas. La línea actual se resalta y puedes tocar una línea para saltar a ese momento |
 | Sonido | Ecualizador gráfico con 8 presets Stellar, los presets del fabricante y los tuyos. También refuerzo de graves |
 | Transiciones | Gapless (0 s) o fundido de 1 a 12 s |
@@ -99,7 +99,7 @@ app/src/main/java/com/stellar/musicplayer/
 ├── data/        MusicRepository (MediaStore), SettingsStore, PlaylistStore (.m3u),
 │                ArtworkLoader, TrackInfoReader (Hi-Res), Lyrics (.lrc), Waveform (forma del sonido)
 ├── playback/    PlaybackService (Media3 + Auto), AudioEffects (EQ), SleepTimer, BrowseTree
-├── widget/      Widget estilo WALKMAN Home
+├── widget/      Widgets grande y compacto
 └── ui/          StellarRoot (navegación en cruz), player/, library/, queue/,
                  favorites/, sound/, settings/ (temas + editor), theme/ (13 paletas)
 ```

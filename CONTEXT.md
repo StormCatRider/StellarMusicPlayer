@@ -1,15 +1,16 @@
 # CONTEXT.md — Stellar Music Player
 
 > **Para chats nuevos:** adjunta este archivo al inicio para continuar el proyecto sin repetir todo.
-> Última actualización: 26 dic 2026 · v1.1.19 (rama `hifi-y-listas-por-carpeta`). Hasta el PR #26 (v1.1.18) ya está en `main`.
+> Última actualización: 28 dic 2026 · v1.1.20 (rama `sin-marcas-ajenas`). Hasta el PR #27 (v1.1.19) ya está en `main`.
 
 ---
 
 ## 1. Qué es
 
-**Stellar Music Player** es el reproductor de música **personal y 100 % offline** del usuario para Android. Su diseño está inspirado en las apps **W.Music / Music player** de los Walkman de Sony, con navegación en cruz.
+**Stellar Music Player** es el reproductor de música **personal y 100 % offline** del usuario para Android. Se maneja con navegación en cruz.
 
-- No es para Play Store: se instala directo en su **Pixel**. Por eso se permite `MANAGE_EXTERNAL_STORAGE`.
+- Por ahora se instala directo en su teléfono; **podría salir en Play Store**. Antes hay que revisar `MANAGE_EXTERNAL_STORAGE` y el botón de Ko-fi (reglas de Google).
+- **Sin alusiones a otras marcas, apps o productos** en textos, código, recursos ni documentos. Excepción decidida por el usuario: "Daily Mix" se queda.
 - Repositorio: **https://github.com/StormCatRider/StellarMusicPlayer** (público).
 - Mascota y marca: **gatos**. El usuario usa gatos en todas sus apps (Moon Cat Launcher, Gym Cat…).
 - Idioma de la UI: **español e inglés** (por defecto, el del teléfono).
@@ -75,7 +76,7 @@
   - Si una pantalla se abrió desde la canción, el gesto contrario o el botón atrás **regresa a la canción** (`returnToPlayer` en `StellarRoot`).
   - **Las canciones se cambian solo con los botones** ⏮ ⏭.
 - **Búsqueda y mix** solo se ven sobre Inicio: si desde la canción se va a otra pantalla de la cruz, se esconden y al regresar siguen como estaban (`atHome` y `rememberSaveableStateHolder` en `StellarRoot`).
-- **Otras capas:** MixScreen, Estadísticas, Ajustes, Wrapped y Modo coche. El botón atrás cierra primero la capa que está encima (las pantallas con su propio `BackHandler` reciben `isTop`, porque se registran después que los de `StellarRoot` y les ganarían).
+- **Otras capas:** MixScreen, Estadísticas, Ajustes, Resumen del año y Modo coche. El botón atrás cierra primero la capa que está encima (las pantallas con su propio `BackHandler` reciben `isTop`, porque se registran después que los de `StellarRoot` y les ganarían).
 
 ## 5. Funciones
 
@@ -131,7 +132,7 @@
 - **Inicio:**
   - Botón grande de **Aleatorio** y accesos rápidos.
   - **Daily Mix**, Escuchado recientemente y Agregados recientemente.
-  - Minutos de la semana y acceso al Wrapped.
+  - Minutos de la semana y acceso al resumen del año.
 - **Daily Mix** (hasta 6, cambian cada día por semilla de fecha):
   - Tu mezcla del día.
   - 3 mixes por género.
@@ -158,25 +159,26 @@
   - Formatos: MP3, FLAC, M4A, OGG y WAV. **OPUS no** (jaudiotagger no lo lee; sale un aviso).
   - Los editores de etiquetas y de letra guardan la canción con la que se abrieron (antes, si empezaba otra, se escribía en la otra).
 
-### Estadísticas y Wrapped
+### Estadísticas y resumen del año
 - **Historial** en SQLite (`StatsDb`):
   - Cuenta como reproducción si se escucha ≥30 s o si la canción terminó.
   - Cuenta como salto si se escucha <30 s y menos del 30 %.
 - **Estadísticas** por semana, mes, año o siempre: minutos, reproducciones, días, racha, gráfica por hora, tops (canciones, artistas, álbumes), géneros y descubrimientos.
-- **Wrapped:**
+- **Resumen del año** (`YearSummaryScreen`):
   - 7 historias animadas con "personalidad de gato".
   - La tarjeta final se **comparte como imagen** (GraphicsLayer + FileProvider).
   - El avance usa `settledPage` (arreglo: antes se quedaba a la mitad).
 
 ### Apariencia
-- **13 temas:** Walkman (por defecto), Normal oscuro, Normal claro, Clásico, Pastel, Cyberpunk, Media noche, Océano, Bosque, Atardecer, Sakura, Monocromo y Ámbar retro.
+- **13 temas:** Brasa (`ember`, por defecto), Normal oscuro, Normal claro, Clásico, Pastel, Cyberpunk, Media noche, Océano, Bosque, Atardecer, Sakura, Monocromo y Ámbar retro.
 - **Editor de temas propios:** 7 colores, HSV o hex, con vista previa.
 - Los temas están en **su propia pantalla** (`ThemePickerDialog`). En Ajustes solo se ve el tema actual y el botón "Cambiar".
 - **Pantalla Aspecto** (Ajustes → Aspecto, `ui/settings/AppearanceScreen.kt`): portada y color, fondo animado y luz (`AppearanceSettings`), con **vista previa en vivo** arriba: mini teléfono con la canción actual (o la portada de ejemplo `stellar_vinyl_cat` si no suena nada). En pausa la vista previa "respira" sola (`rememberPreviewPulse`). `musicBackground` acepta `scale` y `cornersPx` para la miniatura.
 - **Icono de la app según el tema:**
-  - 13 logos hechos por el usuario con ChatGPT.
-  - Un `activity-alias` por tema, más `LauncherDefault` con el logo original.
-  - `ThemeIcons.apply()` cambia el icono en `onStop`.
+  - 13 logos hechos por el usuario.
+  - Un `activity-alias` por tema, más `LauncherMain` con el logo original.
+  - `ThemeIcons.apply()` cambia el icono en `onStop` y al actualizar la app (`AppUpdatedReceiver`).
+  - **No renombrar ni quitar un alias a la ligera:** Android olvida cuál estaba activo y la app podría quedarse sin icono.
   - Todos los alias llevan `android:label`.
   - Opción `themedIcon` para apagarlo.
   - `themedLogo()` dentro de la app.
@@ -239,7 +241,7 @@
 
 ### Widgets, coche y bloqueo
 - **Dos widgets**, con el fondo del color de la portada:
-  - **Grande** (WALKMAN Home): portada grande arriba.
+  - **Grande**: portada grande arriba.
   - **Compacto**: portada a la izquierda, título, controles y **línea de tiempo** que se actualiza cada 2 s.
   - Los botones mandan **botones multimedia estándar** al `MediaButtonReceiver` de Media3.
   - No pulsan con el beat: Android limita las actualizaciones de widgets.
@@ -297,7 +299,7 @@ app/src/main/java/com/stellar/musicplayer/
     ├── player/             PlayerScreen, Vinyl
     ├── library/ queue/ favorites/ sound/
     ├── lyrics/LyricsEditor.kt   tags/TagEditor.kt
-    ├── stats/              StatsScreen, WrappedScreen
+    ├── stats/              StatsScreen, YearSummaryScreen
     ├── car/CarModeScreen.kt
     ├── settings/           SettingsScreen (+ ThemePickerDialog), MoreSettings (carpetas, Hi-Fi,
     │                       volumen, apariencia, coche), ThemeEditor
@@ -314,7 +316,7 @@ app/src/main/java/com/stellar/musicplayer/
 
 - `mipmap-*/ic_launcher*.png` + `drawable-nodpi/ic_launcher_logo.png`: logo original (gato negro, audífonos neón y ecualizador); fondo `#090E3C`.
 - `drawable-nodpi/ic_fg_<tema>.png`, `logo_<tema>.png` y `mipmap-anydpi-v26/ic_launcher_<tema>.xml`: los 13 logos por tema.
-- `drawable-nodpi/stellar_vinyl_cat.png`: gato blanco dormido sobre un vinilo. Se usa en la bienvenida, el widget y el Wrapped.
+- `drawable-nodpi/stellar_vinyl_cat.png`: gato blanco dormido sobre un vinilo. Se usa en la bienvenida, el widget y el resumen del año.
 - `drawable-nodpi/stellar_sleeping_cat.png`: gatito recortado, para el vinilo en pausa.
 - `drawable/ic_stat_stellar.xml`: orejas de gato sobre barras de ecualizador (notificación). Android lo pinta de un solo color: cualquier detalle va como hueco. El anterior (gato con audífonos) está en la rama `archivo`.
 
@@ -331,7 +333,7 @@ app/src/main/java/com/stellar/musicplayer/
 - Letras incrustadas en el audio (USLT/LYRICS): **no** se leen.
 - La cola no se desplaza sola al arrastrar cerca del borde de la pantalla.
 - La pila de navegación de la Biblioteca se pierde al rotar la pantalla.
-- **Falta probar en el Pixel:** Android Auto, bit-perfect con DAC, editor de etiquetas en distintos formatos y modo coche real.
+- **Falta probar en el teléfono:** Android Auto, bit-perfect con DAC, editor de etiquetas en distintos formatos y modo coche real.
 - **De 1.1.19 falta probar en teléfono:** filtro Hi-Fi con muchas canciones, playlists que siguen carpetas y etiquetas cuando Android no relee.
 - **De 1.1.16 y 1.1.17 también falta probar en teléfono:** gestos que empiezan sobre las barras nuevas, forma del sonido con FLAC Hi-Res y canciones largas, luz de los bordes en pantallas cuadradas (Android 10/11 y 12+) y marcar varias playlists con el teclado abierto. Si un teléfono con Android 12+ reporta mal su esquina, la idea es un ajuste para forzar esquinas rectas.
 
@@ -353,13 +355,13 @@ app/src/main/java/com/stellar/musicplayer/
 
 | Versión | PR | Qué entró |
 |---|---|---|
-| 1.0 | #1 | App base: cruz Walkman, biblioteca, EQ, temas, widget, Android Auto, letras .lrc |
-| 1.1 | #2 | Inicio, Daily Mix y gatos, fondo animado, vinilo, Hi-Fi, editores de letras y etiquetas, stats/Wrapped, ReplayGain, carpetas, modo coche, arreglo del texto en temas oscuros |
+| 1.0 | #1 | App base: navegación en cruz, biblioteca, EQ, temas, widget, Android Auto, letras .lrc |
+| 1.1 | #2 | Inicio, Daily Mix y gatos, fondo animado, vinilo, Hi-Fi, editores de letras y etiquetas, estadísticas y resumen del año, ReplayGain, carpetas, modo coche, arreglo del texto en temas oscuros |
 | 1.2 | #3 | Fondo animado suave (estilos, suavidad, anti-parpadeo) + temas en su propia pantalla |
 | 1.3 | #4 | Icono de la app y logo según el tema |
 | 1.4 | #5 | Gestos de la pantalla de canción (cola, favoritos, biblioteca, inicio) |
 | 1.5 | #6 | Modos de color de la portada |
-| 1.5.x | #7, #8, #9 | Arreglos: diálogos cortados ("Marcar línea"), Wrapped a la mitad, chasquido del EQ |
+| 1.5.x | #7, #8, #9 | Arreglos: diálogos cortados ("Marcar línea"), resumen del año a la mitad, chasquido del EQ |
 | 1.6 | #10 | Widget compacto, botones de widget confiables, nombre correcto en el launcher |
 | 1.7 | #12 | Búsqueda en Inicio; controles de sincronizar letras arriba |
 | 1.1.5 (antes "1.8") | #13 | Intensidad del color: Sobrio / Vivo / Neón para fondo y luz animada |
@@ -376,4 +378,5 @@ app/src/main/java/com/stellar/musicplayer/
 | 1.1.16 | #24 | Barras de progreso nuevas (Fina, Onda, Forma del sonido y Gatito que se sienta en pausa); botón rápido de playlist con Deshacer; icono de notificación nuevo (orejas y ecualizador); la luz de los bordes llega a la esquina en pantallas cuadradas |
 | 1.1.17 | #25 | Añadir una canción a varias playlists a la vez, con casillas |
 | 1.1.18 | #26 | Repetir: se guarda el modo y se ve claro cuál está activo |
-| 1.1.19 | — | Filtro Hi-Fi (Sin pérdida / Hi-Res) en la búsqueda y la Biblioteca; lista rápida por carpetas; playlists que siguen carpetas; la biblioteca se relee sola; las etiquetas editadas se ven aunque Android no las actualice |
+| 1.1.19 | #27 | Filtro Hi-Fi (Sin pérdida / Hi-Res) en la búsqueda y la Biblioteca; lista rápida por carpetas; playlists que siguen carpetas; la biblioteca se relee sola; las etiquetas editadas se ven aunque Android no las actualice |
+| 1.1.20 | — | Sin alusiones a otras marcas o apps: el tema por defecto se llama Brasa y el resumen anual, "Mi año"; el icono se reacomoda solo al actualizar |

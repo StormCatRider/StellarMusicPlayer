@@ -2,6 +2,7 @@ package com.stellar.musicplayer.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.stellar.musicplayer.ui.theme.Palettes
 import com.stellar.musicplayer.ui.theme.StellarPalette
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -12,7 +13,7 @@ import org.json.JSONObject
 data class UserEqPreset(val name: String, val levels: List<Int>)
 
 data class Settings(
-    val themeId: String = "walkman",
+    val themeId: String = "ember",
     val customThemes: List<StellarPalette> = emptyList(),
     val coverTint: Boolean = true,
     val showTechInfo: Boolean = true,
@@ -146,9 +147,13 @@ object SettingsStore {
 
     private fun read(): Settings {
         val d = Settings()
+        val customThemes = StellarPalette.listFromJson(prefs.getString("customThemes", "[]"))
+        // Si el tema guardado ya no existe (cambió de nombre en una actualización), se usa el tema por defecto
+        val savedTheme = prefs.getString("themeId", d.themeId)
+        val themeId = Palettes.all(customThemes).firstOrNull { it.id == savedTheme }?.id ?: d.themeId
         return Settings(
-            themeId = prefs.getString("themeId", d.themeId) ?: d.themeId,
-            customThemes = StellarPalette.listFromJson(prefs.getString("customThemes", "[]")),
+            themeId = themeId,
+            customThemes = customThemes,
             coverTint = prefs.getBoolean("coverTint", d.coverTint),
             showTechInfo = prefs.getBoolean("showTechInfo", d.showTechInfo),
             resumeOnHeadphones = prefs.getBoolean("resumeOnHeadphones", d.resumeOnHeadphones),

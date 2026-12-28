@@ -21,7 +21,7 @@ import com.stellar.musicplayer.data.Song
 
 /**
  * Actualiza los dos widgets:
- * - Grande (WALKMAN Home): portada grande arriba.
+ * - Grande: portada grande arriba.
  * - Compacto: portada pequeña a la izquierda, título, controles y línea de tiempo.
  *
  * Los botones envían "botones multimedia" estándar de Android (como los de unos audífonos)

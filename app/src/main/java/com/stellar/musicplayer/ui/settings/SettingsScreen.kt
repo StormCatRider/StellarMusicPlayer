@@ -184,7 +184,7 @@ fun SettingsScreen(onBack: () -> Unit) {
 
             // ---------- Reproductor ----------
             Group(t("Player", "Reproductor")) {
-                ToggleRow(t("Background with the cover color", "Fondo con el color de la portada"), t("Like the Walkman: the background takes the album's color", "Como el Walkman: el fondo toma el color del álbum"), settings.coverTint) { v ->
+                ToggleRow(t("Background with the cover color", "Fondo con el color de la portada"), t("The background takes the album's color", "El fondo toma el color del álbum"), settings.coverTint) { v ->
                     SettingsStore.update { it.copy(coverTint = v) }
                 }
                 ToggleRow(t("Show technical info", "Mostrar información técnica"), t("Codec, kHz, bits, kbps and Hi-Res badge", "Códec, kHz, bits, kbps y sello Hi-Res"), settings.showTechInfo) { v ->
@@ -312,7 +312,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                         }
                         Text(t("Version $version · 100% offline", "Versión $version · 100 % offline"), style = MaterialTheme.typography.bodySmall)
                         Text(
-                            t("Design inspired by the Walkman", "Diseño inspirado en el Walkman"),
+                            t("Made with cats and music", "Hecho con gatos y música"),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -519,7 +519,7 @@ private fun ThemePickerDialog(onEdit: (StellarPalette) -> Unit, onDismiss: () ->
                                     SettingsStore.update { s ->
                                         s.copy(
                                             customThemes = s.customThemes.filterNot { it.id == p.id },
-                                            themeId = if (s.themeId == p.id) "walkman" else s.themeId,
+                                            themeId = if (s.themeId == p.id) "ember" else s.themeId,
                                         )
                                     }
                                 }) else null,
