@@ -23,7 +23,7 @@ Está hecho en **Kotlin + Jetpack Compose + Media3 (ExoPlayer)**.
 - **Botón rápido de playlist** (1.1.16): un toque añade a la última playlist usada, con Deshacer; mantener presionado abre la lista.
 - **Icono de notificación** nuevo y luz de bordes que llega a la esquina en pantallas cuadradas (1.1.16).
 
-El historial completo está en [CONTEXT.md](CONTEXT.md).
+El historial completo está en [CONTEXT.md](CONTEXT.md). Lo que falta por hacer está en [PENDIENTES.md](PENDIENTES.md).
 
 ## Novedades v1.1
 

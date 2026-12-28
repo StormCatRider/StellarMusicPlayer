@@ -340,6 +340,8 @@ app/src/main/java/com/stellar/musicplayer/
 
 ## 9. Ideas pendientes
 
+> La lista completa de pendientes y advertencias (Google Play incluido) está en **[PENDIENTES.md](PENDIENTES.md)**. Marcar ahí lo que se termine.
+
 - **Propina con el cobro de Google en la versión `play`** (decidido): en `src/play/.../ui/Support.kt`, con Play Billing. Necesita la app dada de alta en Play Console, un perfil de pagos y el producto "propina" creado ahí.
 - Gradle 9 / AGP 9.x (compatibilidad con Java 25).
 - Firma fija vía GitHub Secrets.
@@ -382,4 +384,4 @@ app/src/main/java/com/stellar/musicplayer/
 | 1.1.18 | #26 | Repetir: se guarda el modo y se ve claro cuál está activo |
 | 1.1.19 | #27 | Filtro Hi-Fi (Sin pérdida / Hi-Res) en la búsqueda y la Biblioteca; lista rápida por carpetas; playlists que siguen carpetas; la biblioteca se relee sola; las etiquetas editadas se ven aunque Android no las actualice |
 | 1.1.20 | #28 | Sin alusiones a otras marcas o apps: el tema por defecto se llama Brasa y el resumen anual, "Mi año"; el icono se reacomoda solo al actualizar |
-| 1.1.21 | — | Dos versiones: GitHub (con Ko-fi) y Google Play (sin Ko-fi, lista para la propina de Google) |
+| 1.1.21 | #29 | Dos versiones: GitHub (con Ko-fi) y Google Play (sin Ko-fi, lista para la propina de Google) |
