@@ -13,6 +13,7 @@
 - **Dos versiones del mismo código** (variantes de Gradle, no ramas de Git): `github` (con Ko-fi, `src/github`) y `play` (sin Ko-fi, `src/play`). Lo único distinto es `ui/Support.kt`; todo lo demás va en `src/main`. Actions falla si "ko-fi" aparece en la APK de Play.
 - **Sin alusiones a otras marcas, apps o productos** en textos, código, recursos ni documentos. Excepción decidida por el usuario: "Daily Mix" se queda.
 - Repositorio: **https://github.com/StormCatRider/StellarMusicPlayer** (público).
+- **Nombre decidido:** se queda "Stellar Music Player", aunque existe otra app parecida (ver PENDIENTES.md). No volver a proponer cambiarlo.
 - Mascota y marca: **gatos**. El usuario usa gatos en todas sus apps (Moon Cat Launcher, Gym Cat…).
 - Idioma de la UI: **español e inglés** (por defecto, el del teléfono).
 

@@ -10,8 +10,8 @@ Actualizado: 28 dic 2026 · versión 1.1.21
 
 ## ⚠️ Advertencias
 
-1. **El nombre ya está en uso.** Existe otra app llamada "Stellar 3D Music Player" (paquete `com.hireal.musicplayer`), y su descripción la llama "Stellar Music Player". Decide el nombre **antes** de crear la ficha de Play Store.
-2. **El paquete no se puede cambiar después de publicar.** `com.stellar.musicplayer` queda fijo para siempre en Play. Si cambias de nombre, decide también si cambias el paquete.
+1. **El nombre se queda: "Stellar Music Player"** (decidido el 28 dic 2026), aunque se parece a otro. Existe otra app llamada "Stellar 3D Music Player" (paquete `com.hireal.musicplayer`), y su descripción la llama "Stellar Music Player". Riesgo aceptado: que se confundan en las búsquedas o que su dueño reclame. Para distinguirla, usa siempre el gato en el ícono y las capturas.
+2. **El paquete no se puede cambiar después de publicar.** `com.stellar.musicplayer` queda fijo para siempre en Play.
 3. **La llave de firma.** Si la pierdes, nadie podrá actualizar la versión de GitHub. Guarda el archivo y su contraseña en dos lugares seguros, **nunca en este repo**, que es público.
 4. **Las dos versiones pueden chocar.** GitHub y Play usan el mismo paquete. Si Google crea una llave distinta, no se podrá pasar de una versión a la otra sin desinstalar, y al desinstalar se pierden ajustes, playlists y estadísticas. Para evitarlo, al dar de alta la app elige usar **tu propia llave**, antes de publicarla en prueba abierta o en producción.
 5. **Google mostrará tu dirección completa** si ganas dinero en Play, incluidas las propinas.
@@ -28,7 +28,8 @@ Actualizado: 28 dic 2026 · versión 1.1.21
 
 - [ ] 🔴 *Tú* — Actualizar de la 1.1.19 a la 1.1.21 **sin desinstalar** y confirmar que queda **un solo ícono** y que se conserva el tema.
 - [ ] 🔴 *Tú* — Respaldar la llave de firma y su contraseña.
-- [ ] 🔴 *Tú* — Decidir el nombre definitivo.
+- [x] *Tú* — Decidir el nombre definitivo: se queda "Stellar Music Player".
+- [ ] 🟡 *Tú* — Buscar "Stellar Music Player" en Google Play para ver si la otra app también está ahí.
 - [ ] 🟡 *Tú* — Al publicar en GitHub, elegir la variante `githubRelease`, no `playRelease`.
 - [ ] 🟢 *Tú* — Borrar las ramas viejas `arreglo-wrapped` y `feature/aspecto-fondo-govee`. Ya están en `main`.
 
