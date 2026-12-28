@@ -8,7 +8,7 @@ import kotlin.math.abs
 import kotlin.math.pow
 
 /**
- * Preferencia de cada canción para las mezclas del día (botones de gato), acumulable:
+ * Preferencia de cada canción para los Daily Mix (botones de gato), acumulable:
  *  +1..+5 = 😺 (cada toque la recomienda más) · 0 = normal
  *  -1..-4 = 😾 (cada toque la recomienda menos) · -5 = 😾 al máximo: ya no sale en los mixes
  * Una pulsación larga en cualquiera de los dos gatos regresa la canción a normal.

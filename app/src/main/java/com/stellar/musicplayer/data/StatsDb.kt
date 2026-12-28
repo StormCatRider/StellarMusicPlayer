@@ -24,7 +24,7 @@ data class PlayEvent(val path: String, val ts: Long, val listenedMs: Long, val s
 
 /**
  * Historial de reproducciones en SQLite (100 % local).
- * Alimenta las mezclas del día, las estadísticas y el resumen del año.
+ * Alimenta los Daily Mix, las estadísticas y el resumen del año.
  */
 object StatsDb {
     private lateinit var helper: SQLiteOpenHelper

@@ -313,7 +313,7 @@ fun PlayerScreen(
                 overflow = TextOverflow.Ellipsis,
             )
 
-            // Gatos para las mezclas del día, favorito y letra
+            // Gatos para los Daily Mix, favorito y letra
             val fav = song.path in settings.favorites
             val pref = taste[song.path] ?: TasteStore.NORMAL
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -485,7 +485,7 @@ fun PlayerScreen(
 }
 
 /**
- * Botón con emoji de gato (😺 más / 😾 menos en las mezclas del día).
+ * Botón con emoji de gato (😺 más / 😾 menos en los Daily Mix).
  * Cada toque suma un nivel (hasta 5): el gato crece, se ilumina más y muestra ×N.
  * Pulsación larga = regresar a normal.
  */

@@ -10,7 +10,7 @@
 **Stellar Music Player** es el reproductor de música **personal y 100 % offline** del usuario para Android. Se maneja con navegación en cruz.
 
 - Por ahora se instala directo en su teléfono; **podría salir en Play Store**. Antes hay que revisar `MANAGE_EXTERNAL_STORAGE` y el botón de Ko-fi (reglas de Google).
-- **Sin alusiones a otras marcas, apps o productos** en textos, código, recursos ni documentos.
+- **Sin alusiones a otras marcas, apps o productos** en textos, código, recursos ni documentos. Excepción decidida por el usuario: "Daily Mix" se queda.
 - Repositorio: **https://github.com/StormCatRider/StellarMusicPlayer** (público).
 - Mascota y marca: **gatos**. El usuario usa gatos en todas sus apps (Moon Cat Launcher, Gym Cat…).
 - Idioma de la UI: **español e inglés** (por defecto, el del teléfono).
@@ -131,9 +131,9 @@
   - **Contra toques accidentales** (`ui/components/Typing.kt`): `imePadding()`, el mini reproductor se oculta con el teclado abierto y `TypingGuard` ignora toques en los resultados hasta 0.5 s después de teclear.
 - **Inicio:**
   - Botón grande de **Aleatorio** y accesos rápidos.
-  - **Mezclas del día**, Escuchado recientemente y Agregados recientemente.
+  - **Daily Mix**, Escuchado recientemente y Agregados recientemente.
   - Minutos de la semana y acceso al resumen del año.
-- **Mezclas del día** (`MixEngine`, hasta 6, cambian cada día por semilla de fecha):
+- **Daily Mix** (hasta 6, cambian cada día por semilla de fecha):
   - Tu mezcla del día.
   - 3 mixes por género.
   - Mix de tu artista top.
@@ -269,7 +269,7 @@ app/src/main/java/com/stellar/musicplayer/
 │   ├── StatsCalculator.kt  Resúmenes por periodo + personalidad de gato
 │   ├── TasteStore.kt       😺 / 😾 acumulables (±5) por canción
 │   ├── AdaptiveColors.kt   Zonas de color del borde de la portada + caché en disco
-│   ├── MixEngine.kt        Mixes diarios (muestreo ponderado Efraimidis–Spirakis)
+│   ├── DailyMixEngine.kt   Mixes diarios (muestreo ponderado Efraimidis–Spirakis)
 │   ├── CoverColor.kt       Color de portada (3 modos + límite de brillo)
 │   ├── ArtworkLoader.kt    Portadas incrustadas con LruCache
 │   ├── TrackInfoReader.kt  Info técnica / Hi-Res
@@ -356,7 +356,7 @@ app/src/main/java/com/stellar/musicplayer/
 | Versión | PR | Qué entró |
 |---|---|---|
 | 1.0 | #1 | App base: navegación en cruz, biblioteca, EQ, temas, widget, Android Auto, letras .lrc |
-| 1.1 | #2 | Inicio, mezclas del día y gatos, fondo animado, vinilo, Hi-Fi, editores de letras y etiquetas, estadísticas y resumen del año, ReplayGain, carpetas, modo coche, arreglo del texto en temas oscuros |
+| 1.1 | #2 | Inicio, Daily Mix y gatos, fondo animado, vinilo, Hi-Fi, editores de letras y etiquetas, estadísticas y resumen del año, ReplayGain, carpetas, modo coche, arreglo del texto en temas oscuros |
 | 1.2 | #3 | Fondo animado suave (estilos, suavidad, anti-parpadeo) + temas en su propia pantalla |
 | 1.3 | #4 | Icono de la app y logo según el tema |
 | 1.4 | #5 | Gestos de la pantalla de canción (cola, favoritos, biblioteca, inicio) |
@@ -379,4 +379,4 @@ app/src/main/java/com/stellar/musicplayer/
 | 1.1.17 | #25 | Añadir una canción a varias playlists a la vez, con casillas |
 | 1.1.18 | #26 | Repetir: se guarda el modo y se ve claro cuál está activo |
 | 1.1.19 | #27 | Filtro Hi-Fi (Sin pérdida / Hi-Res) en la búsqueda y la Biblioteca; lista rápida por carpetas; playlists que siguen carpetas; la biblioteca se relee sola; las etiquetas editadas se ven aunque Android no las actualice |
-| 1.1.20 | — | Sin alusiones a otras marcas o apps: el tema por defecto se llama Brasa, "Mezclas del día" y "Mi año"; el icono se reacomoda solo al actualizar |
+| 1.1.20 | — | Sin alusiones a otras marcas o apps: el tema por defecto se llama Brasa y el resumen anual, "Mi año"; el icono se reacomoda solo al actualizar |

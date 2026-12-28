@@ -28,7 +28,7 @@ import com.stellar.musicplayer.ui.components.PlayShuffleRow
 import com.stellar.musicplayer.ui.components.ScreenHeader
 import com.stellar.musicplayer.ui.components.SongRow
 
-/** Canciones de una mezcla del día. Los gatos indican tus preferencias. */
+/** Canciones de un Daily Mix. Los gatos indican tus preferencias. */
 @Composable
 fun MixScreen(mix: Mix, vm: PlayerViewModel, onBack: () -> Unit, onOpenPlayer: () -> Unit) {
     val player by vm.state.collectAsState()

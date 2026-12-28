@@ -197,7 +197,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                 ) { v -> SettingsStore.update { it.copy(resumeOnHeadphones = v) } }
                 ToggleRow(
                     t("Why this song? (mixes)", "¿Por qué esta canción? (mixes)"),
-                    t("In your mixes, a line under each song explains why it was picked", "En tus mezclas, una línea debajo de cada canción explica por qué salió"),
+                    t("In Daily Mixes, a line under each song explains why it was picked", "En los Daily Mix, una línea debajo de cada canción explica por qué salió"),
                     settings.showMixReasons,
                 ) { v -> SettingsStore.update { it.copy(showMixReasons = v) } }
                 ToggleRow(

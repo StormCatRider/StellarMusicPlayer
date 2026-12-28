@@ -26,7 +26,7 @@ El historial completo está en [CONTEXT.md](CONTEXT.md).
 
 ## Novedades v1.1
 
-- **Inicio** al centro de la cruz, con botón grande de **Aleatorio** y **mezclas del día** que cambian cada día. Usa 😺 / 😾 en el reproductor para que una canción salga más o menos en los mixes.
+- **Inicio** al centro de la cruz, con botón grande de **Aleatorio** y **Daily Mix** que cambian cada día. Usa 😺 / 😾 en el reproductor para que una canción salga más o menos en los mixes.
 - **Regresar con el gesto contrario.** En Biblioteca y Sonido funciona al llegar al tope de la lista.
 - **Fondo animado** que pulsa con la música. Los colores pueden ir según los tonos, la portada o el tema.
 - **Vinilo girando** con el gatito dormido cuando pausas.
