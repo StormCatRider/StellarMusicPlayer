@@ -12,6 +12,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -34,9 +35,30 @@ import com.stellar.musicplayer.R
 import com.stellar.musicplayer.data.SettingsStore
 import com.stellar.musicplayer.data.StatsDb
 import com.stellar.musicplayer.data.t
-import com.stellar.musicplayer.ui.settings.KOFI_URL
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+
+/*
+ * Apoyo al desarrollo en la versión de GITHUB: botón y aviso de Ko-fi.
+ * La versión de Google Play tiene su propio archivo con los mismos nombres: app/src/play/.../ui/Support.kt.
+ */
+
+/** Página de Ko-fi para apoyar el desarrollo. */
+private const val KOFI_URL = "https://ko-fi.com/stormcatrider"
+
+/** Botón de apoyo en Ajustes → Acerca de. */
+@Composable
+fun SupportButton() {
+    val context = LocalContext.current
+    OutlinedButton(
+        onClick = {
+            runCatching {
+                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(KOFI_URL)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+        },
+        modifier = Modifier.padding(top = 12.dp),
+    ) { Text(t("☕ Support on Ko-fi", "☕ Apoyar en Ko-fi")) }
+}
 
 /** Minutos para el primer aviso y para el segundo (y último). */
 private const val FIRST_PROMPT_MIN = 1_000L

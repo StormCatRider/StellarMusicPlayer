@@ -14,10 +14,25 @@ android {
         targetSdk = 35
         // Versión de la app: se sube en cada cambio. Es la que se pone al publicar en GitHub (vX.Y.Z).
         // El número interno sale solo de la versión (1.1.10 → 10110), así Android acepta la actualización.
-        val appVersion = "1.1.20"
+        val appVersion = "1.1.21"
         val (vMajor, vMinor, vPatch) = appVersion.split(".").map { it.toInt() }
         versionName = appVersion
         versionCode = vMajor * 10000 + vMinor * 100 + vPatch
+    }
+
+    // Dos versiones de la misma app. Todo el código es común (src/main) menos la forma de apoyar:
+    //  - github: la que se publica en GitHub, con Ko-fi (src/github)
+    //  - play:   la de Google Play, sin Ko-fi (src/play)
+    // En Android Studio se elige en "Build Variants": githubDebug, playDebug, etc.
+    flavorDimensions += "tienda"
+    productFlavors {
+        create("github") {
+            dimension = "tienda"
+            isDefault = true
+        }
+        create("play") {
+            dimension = "tienda"
+        }
     }
 
     buildTypes {

@@ -7,7 +7,8 @@ Está hecho en **Kotlin + Jetpack Compose + Media3 (ExoPlayer)**.
 
 1. Abre la carpeta `StellarMusicPlayer` en **Android Studio** (Ladybug o más nuevo).
 2. Espera a que Gradle sincronice. La primera vez descarga las dependencias, así que necesitas internet solo para compilar.
-3. Conecta tu teléfono y presiona **Run ▶**. También puedes usar *Build → Build APK(s)*.
+3. En **Build → Select Build Variant** elige `githubDebug` (con Ko-fi) o `playDebug` (la de Google Play).
+4. Conecta tu teléfono y presiona **Run ▶**. También puedes usar *Build → Build APK(s)*.
 
 - Android mínimo: **10 (API 29)**. Target: API 35.
 - JDK 17 (viene incluido en Android Studio).
