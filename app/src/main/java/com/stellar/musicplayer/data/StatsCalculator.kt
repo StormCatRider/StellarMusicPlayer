@@ -97,7 +97,7 @@ object StatsCalculator {
         )
     }
 
-    /** "Personalidad" según la hora favorita (para el Wrapped). */
+    /** "Personalidad" según la hora favorita (para el resumen del año). */
     fun catPersonality(hour: Int?): Pair<String, String> = when (hour) {
         null -> t("Curious cat", "Gato curioso") to t("Your music story is just beginning", "Apenas empiezas tu historia musical")
         in 5..10 -> t("Early-bird cat", "Gato madrugador") to t("Music keeps you company from early on", "La música te acompaña desde temprano")

@@ -123,7 +123,7 @@ fun LibraryScreen(vm: PlayerViewModel, isTop: Boolean, onBack: () -> Unit, onOpe
 
     BackHandler(enabled = isTop && stack.isNotEmpty()) { stack.removeAt(stack.lastIndex) }
 
-    // Bajar el dedo estando hasta arriba = regresar (como el Walkman)
+    // Bajar el dedo estando hasta arriba = regresar
     val edgeSwipe = rememberEdgeSwipe(onPullDownAtTop = {
         if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex) else onBack()
     })

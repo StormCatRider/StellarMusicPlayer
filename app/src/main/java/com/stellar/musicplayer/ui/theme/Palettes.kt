@@ -53,7 +53,7 @@ data class StellarPalette(
 object Palettes {
     // get(): los nombres se traducen al idioma actual cada vez
     val builtIn: List<StellarPalette> get() = listOf(
-        StellarPalette("walkman", "Walkman", true,
+        StellarPalette("ember", t("Ember", "Brasa"), true,
             0xFF0B0B0D, 0xFF17171B, 0xFF24242A, 0xFFFF7A1A, 0xFFFFB067, 0xFFF2F2F2, 0xFF9A9AA3),
         StellarPalette("normal_dark", t("Normal dark", "Normal oscuro"), true,
             0xFF121212, 0xFF1E1E1E, 0xFF2C2C2C, 0xFF8AB4F8, 0xFF81C995, 0xFFE8EAED, 0xFF9AA0A6),

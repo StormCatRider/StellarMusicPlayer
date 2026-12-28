@@ -57,7 +57,7 @@ import androidx.compose.ui.unit.dp
 import com.stellar.musicplayer.R
 import com.stellar.musicplayer.ui.theme.themedLogo
 import com.stellar.musicplayer.data.Album
-import com.stellar.musicplayer.data.DailyMixEngine
+import com.stellar.musicplayer.data.MixEngine
 import com.stellar.musicplayer.data.Mix
 import com.stellar.musicplayer.data.MusicRepository
 import com.stellar.musicplayer.data.Song
@@ -88,7 +88,7 @@ fun HomeScreen(
     onOpenPlayer: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenStats: () -> Unit,
-    onOpenWrapped: () -> Unit,
+    onOpenYearSummary: () -> Unit,
     onOpenCar: () -> Unit,
     onOpenMix: (Mix) -> Unit,
     onOpenSearch: () -> Unit = {},
@@ -100,7 +100,7 @@ fun HomeScreen(
     val coverInfo = rememberCoverInfo(player.song)
     val tint = coverInfo?.tint
 
-    val mixes by produceState(emptyList<Mix>(), lib, taste, LocalDate.now()) { value = DailyMixEngine.mixes() }
+    val mixes by produceState(emptyList<Mix>(), lib, taste, LocalDate.now()) { value = MixEngine.mixes() }
     val recent by produceState(emptyList<Song>(), lib, statsVersion) {
         value = withContext(Dispatchers.IO) { StatsDb.recentPaths(15).mapNotNull { MusicRepository.songByPath(it) } }
     }
@@ -187,9 +187,9 @@ fun HomeScreen(
                 }
             }
 
-            // Daily Mix
+            // Mezclas del día
             if (mixes.isNotEmpty()) {
-                item { SectionTitle(t("Your Daily Mixes", "Tus Daily Mix"), t("Refreshed daily · 😺 more · 😾 less", "Se renuevan cada día · 😺 más · 😾 menos")) }
+                item { SectionTitle(t("Your mixes of the day", "Tus mezclas del día"), t("Refreshed daily · 😺 more · 😾 less", "Se renuevan cada día · 😺 más · 😾 menos")) }
                 item {
                     LazyRow(
                         contentPadding = PaddingValues(horizontal = 12.dp),
@@ -246,7 +246,7 @@ fun HomeScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     InfoTile("$weekMinutes min", t("listened this week", "escuchados esta semana"), Modifier.weight(1f), onOpenStats)
-                    InfoTile("Wrapped ${LocalDate.now().year}", t("your year on Stellar", "tu año en Stellar"), Modifier.weight(1f), onOpenWrapped)
+                    InfoTile(t("My ${LocalDate.now().year}", "Mi ${LocalDate.now().year}"), t("your year on Stellar", "tu año en Stellar"), Modifier.weight(1f), onOpenYearSummary)
                 }
             }
 

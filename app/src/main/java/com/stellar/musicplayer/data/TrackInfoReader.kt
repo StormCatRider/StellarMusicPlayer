@@ -9,7 +9,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 
-/** Info técnica estilo Walkman: códec, frecuencia de muestreo, bits y bitrate. */
+/** Info técnica: códec, frecuencia de muestreo, bits y bitrate. */
 data class TrackTechInfo(
     val codec: String,
     val sampleRateHz: Int?,

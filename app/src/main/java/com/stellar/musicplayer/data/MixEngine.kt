@@ -19,10 +19,10 @@ data class Mix(
 )
 
 /**
- * Daily Mix: se generan una vez al día (misma semilla todo el día, cambian a medianoche).
+ * Mezclas del día: se generan una vez al día (misma semilla todo el día, cambian a medianoche).
  * Pesan: reproducciones, saltos, favoritos y los botones 😺 / 😾.
  */
-object DailyMixEngine {
+object MixEngine {
     private var cacheKey: String? = null
     private var cache: List<Mix> = emptyList()
 

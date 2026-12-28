@@ -84,10 +84,10 @@ private val gradients = listOf(
     listOf(Color(0xFFC3B1FF), Color(0xFF1A0B3B)),
 )
 
-/** Wrapped anual en historias: tocar a los lados para avanzar/retroceder. */
+/** Resumen del año en historias: tocar a los lados para avanzar/retroceder. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun WrappedScreen(onClose: () -> Unit) {
+fun YearSummaryScreen(onClose: () -> Unit) {
     val year = LocalDate.now().year
     val stats by produceState<StatsSummary?>(null) {
         val (from, to) = StatsCalculator.range(StatsPeriod.YEAR, year)
@@ -121,7 +121,7 @@ fun WrappedScreen(onClose: () -> Unit) {
             .background(Brush.verticalGradient(gradients[pager.currentPage % gradients.size]))
     ) {
         if (s == null) {
-            Text(t("Getting your Wrapped ready…", "Preparando tu Wrapped…"), color = Color.White, modifier = Modifier.align(Alignment.Center))
+            Text(t("Getting your year ready…", "Preparando tu año…"), color = Color.White, modifier = Modifier.align(Alignment.Center))
         } else {
             HorizontalPager(
                 state = pager,
@@ -345,14 +345,14 @@ private fun Item(t: String) = Text(t, color = Color.White, fontSize = 14.sp, max
 private suspend fun shareBitmap(context: Context, bmp: Bitmap) {
     val file = withContext(Dispatchers.IO) {
         val dir = File(context.cacheDir, "shared").apply { mkdirs() }
-        File(dir, "stellar_wrapped.png").also { f -> f.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+        File(dir, "stellar_year.png").also { f -> f.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) } }
     }
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
     val send = Intent(Intent.ACTION_SEND)
         .setType("image/png")
         .putExtra(Intent.EXTRA_STREAM, uri)
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    send.clipData = ClipData.newRawUri("wrapped", uri)
-    runCatching { context.startActivity(Intent.createChooser(send, t("Share my Wrapped", "Compartir mi Wrapped"))) }
+    send.clipData = ClipData.newRawUri("stellar_year", uri)
+    runCatching { context.startActivity(Intent.createChooser(send, t("Share my year", "Compartir mi año"))) }
         .onFailure { Toast.makeText(context, t("Couldn't share", "No se pudo compartir"), Toast.LENGTH_SHORT).show() }
 }

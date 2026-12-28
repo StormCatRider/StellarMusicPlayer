@@ -119,9 +119,9 @@ fun AppearanceSettings() {
     }
     Text(
         when (s.colorVividness) {
-            "sober" -> t("Dark, understated tones, like the original Walkman", "Tonos oscuros y discretos, como el Walkman original")
+            "sober" -> t("Dark, understated tones", "Tonos oscuros y discretos")
             "neon" -> t("Maximum saturation and stronger light; text stays readable", "Saturación al máximo y luz más intensa; el texto se sigue leyendo")
-            else -> t("Stronger colors for background and light, keeping the Walkman style", "Fondo y luz con colores más fuertes, sin perder el estilo Walkman")
+            else -> t("Stronger colors for background and light, still easy on the eyes", "Fondo y luz con colores más fuertes, sin cansar la vista")
         },
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -496,7 +496,7 @@ fun FolderPickerDialog(onDismiss: () -> Unit) {
                 Column(Modifier.weight(1f)) {
                     Text(t("Music folders", "Carpetas de música"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     Text(
-                        t("Uncheck the ones you don't want (WhatsApp, recordings…)", "Desmarca las que no quieras (WhatsApp, grabaciones…)"),
+                        t("Uncheck the ones you don't want (chat audio, recordings…)", "Desmarca las que no quieras (audios de chats, grabaciones…)"),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

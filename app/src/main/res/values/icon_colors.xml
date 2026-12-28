@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="icon_bg_walkman">#FF040406</color>
+    <color name="icon_bg_ember">#FF040406</color>
     <color name="icon_bg_normal_dark">#FF0E0F0F</color>
     <color name="icon_bg_normal_light">#FFF9F9F9</color>
     <color name="icon_bg_classic">#FFF5E9DA</color>
