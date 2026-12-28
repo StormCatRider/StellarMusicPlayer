@@ -4,9 +4,13 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.net.Uri
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
 import java.io.File
 
 /** Una playlist guarda rutas de archivo, igual que un .m3u. */
@@ -28,11 +32,70 @@ object PlaylistStore {
     private val _lastUsed = MutableStateFlow<String?>(null)
     val lastUsed: StateFlow<String?> = _lastUsed
 
+    /** Playlists que siguen carpetas (por nombre). Se guardan en "<nombre>.follow", junto al .m3u. */
+    private val _follows = MutableStateFlow<Map<String, FolderFollow>>(emptyMap())
+    val follows: StateFlow<Map<String, FolderFollow>> = _follows
+
     fun init(context: Context) {
         dir = File(context.filesDir, "playlists").apply { mkdirs() }
         prefs = context.getSharedPreferences("stellar_playlists", Context.MODE_PRIVATE)
         _lastUsed.value = prefs.getString("lastUsed", null)
         reload()
+        _follows.value = (dir.listFiles { f -> f.extension == "follow" } ?: emptyArray())
+            .mapNotNull { f -> runCatching { f.nameWithoutExtension to parseFollow(f.readText()) }.getOrNull() }
+            .toMap()
+    }
+
+    // ---------------- Playlists que siguen carpetas ----------------
+
+    private fun followFile(name: String) = File(dir, sanitize(name) + ".follow")
+
+    /** La playlist [name] empieza a seguir estas carpetas (además de las que ya seguía). */
+    fun follow(name: String, new: FolderFollow) = saveFollow(name, _follows.value[name]?.merge(new) ?: new)
+
+    /** Deja de añadir canciones sola. Las que ya tiene se quedan. */
+    fun unfollow(name: String) {
+        followFile(name).delete()
+        _follows.value = _follows.value - name
+    }
+
+    private fun saveFollow(name: String, follow: FolderFollow) {
+        followFile(name).writeText(
+            JSONObject()
+                .put("marks", JSONObject().apply { follow.marks.forEach { (dir, on) -> put(dir, on) } })
+                .put("seen", JSONArray(follow.seen))
+                .toString()
+        )
+        _follows.value = _follows.value + (name to follow)
+    }
+
+    private fun parseFollow(text: String): FolderFollow {
+        val json = JSONObject(text)
+        val marks = json.getJSONObject("marks")
+        val seen = json.getJSONArray("seen")
+        return FolderFollow(
+            marks = marks.keys().asSequence().associateWith { marks.getBoolean(it) },
+            seen = (0 until seen.length()).mapTo(HashSet()) { seen.getString(it) },
+        )
+    }
+
+    /** Cada vez que cambia la biblioteca, añade lo nuevo de las carpetas seguidas. */
+    fun keepFollowing() {
+        // En el hilo principal, igual que los cambios hechos a mano: así no se pisan
+        MainScope().launch { MusicRepository.library.collect { lib -> addNewSongs(lib.songs) } }
+    }
+
+    private fun addNewSongs(songs: List<Song>) {
+        for ((name, follow) in _follows.value) {
+            val playlist = _playlists.value.firstOrNull { it.name == name } ?: continue
+            val fresh = songs.filter { it.path !in follow.seen && follow.follows(it.folder) }
+                .map { it.path }.sortedBy { it.lowercase() }
+            if (fresh.isEmpty()) continue
+            val already = playlist.paths.toHashSet()
+            val add = fresh.filter { it !in already }
+            if (add.isNotEmpty()) save(playlist.copy(paths = playlist.paths + add))
+            saveFollow(name, follow.copy(seen = follow.seen + fresh))
+        }
     }
 
     fun reload() {
@@ -59,12 +122,15 @@ object PlaylistStore {
 
     fun delete(name: String) {
         fileFor(name).delete()
+        unfollow(name)
         reload()
     }
 
-    fun addSongs(name: String, songs: List<Song>) {
+    /** [skipDuplicates]: no repite las que la playlist ya tiene. */
+    fun addSongs(name: String, songs: List<Song>, skipDuplicates: Boolean = false) {
         val current = _playlists.value.firstOrNull { it.name == name } ?: create(name)
-        save(current.copy(paths = current.paths + songs.map { it.path }))
+        val already = if (skipDuplicates) current.paths.toHashSet() else emptySet()
+        save(current.copy(paths = current.paths + songs.map { it.path }.filter { it !in already }))
         _lastUsed.value = current.name
         prefs.edit().putString("lastUsed", current.name).apply()
     }
@@ -99,6 +165,8 @@ object PlaylistStore {
         val text = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } ?: ""
         val songs = MusicRepository.library.value.songs
         val resolved = parseM3u(text).mapNotNull { entry -> resolveEntry(entry, songs) }
+        // Reemplaza a la que tuviera ese nombre: ya no sigue sus carpetas
+        unfollow(sanitize(name))
         save(Playlist(sanitize(name), resolved))
         resolved.size
     }

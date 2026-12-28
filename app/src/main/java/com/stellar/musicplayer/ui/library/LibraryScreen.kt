@@ -5,10 +5,14 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -33,6 +37,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Category
+import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.FileDownload
@@ -70,6 +75,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.stellar.musicplayer.data.Album
+import com.stellar.musicplayer.data.AudioQualityIndex
+import com.stellar.musicplayer.data.HifiFilter
 import com.stellar.musicplayer.data.MusicRepository
 import com.stellar.musicplayer.data.Playlist
 import com.stellar.musicplayer.data.PlaylistStore
@@ -78,6 +85,7 @@ import com.stellar.musicplayer.data.folderDisplayName
 import com.stellar.musicplayer.ui.PlayerViewModel
 import com.stellar.musicplayer.ui.components.Artwork
 import com.stellar.musicplayer.ui.components.EmptyMessage
+import com.stellar.musicplayer.ui.components.HifiFilterRow
 import com.stellar.musicplayer.ui.components.MiniPlayer
 import com.stellar.musicplayer.ui.components.PlayShuffleRow
 import com.stellar.musicplayer.ui.components.ScreenHeader
@@ -97,7 +105,8 @@ private sealed interface LibDest {
     data class PlaylistD(val name: String) : LibDest
 }
 
-private val tabs = listOf(t("Songs", "Canciones"), t("Albums", "Álbumes"), t("Artists", "Artistas"), t("Genres", "Géneros"), t("Folders", "Carpetas"), "Playlists")
+/** Con get() para que cambien de idioma sin cerrar la app. */
+private val tabs get() = listOf(t("Songs", "Canciones"), t("Albums", "Álbumes"), t("Artists", "Artistas"), t("Genres", "Géneros"), t("Folders", "Carpetas"), "Playlists", "Hi-Fi")
 
 /** [isTop]: false si hay otra capa encima (canción, coche), para no robarle el botón atrás. */
 @Composable
@@ -187,6 +196,7 @@ fun LibraryScreen(vm: PlayerViewModel, isTop: Boolean, onBack: () -> Unit, onOpe
                     ) { stack += LibDest.GenreD(it.name) }
                     4 -> FolderView(lib.rootFolder, vm, currentId) { stack += LibDest.FolderD(it) }
                     5 -> PlaylistsTab(vm) { stack += LibDest.PlaylistD(it) }
+                    6 -> HifiTab(q, vm, currentId)
                 }
             }
         } else {
@@ -399,22 +409,68 @@ internal fun ArtistDetail(
     }
 }
 
-/** Explorador de carpetas: subcarpetas arriba y canciones de esta carpeta abajo. */
+/** Toda la música sin pérdida o solo la Hi-Res. */
+@Composable
+private fun HifiTab(q: String, vm: PlayerViewModel, currentId: Long?) {
+    val lib by MusicRepository.library.collectAsState()
+    val quality by AudioQualityIndex.state.collectAsState()
+    var filter by rememberSaveable { mutableStateOf(HifiFilter.LOSSLESS) }
+    val songs = remember(lib, quality.byId, filter, q) {
+        lib.songs.filter {
+            filter.accepts(quality.byId[it.id]) &&
+                (q.isEmpty() || it.title.lowercase().contains(q) || it.artist.lowercase().contains(q) || it.album.lowercase().contains(q))
+        }
+    }
+    Column(Modifier.fillMaxSize()) {
+        HifiFilterRow(filter, onSelect = { filter = it })
+        if (songs.isEmpty() && quality.working) EmptyMessage(t("Looking for songs…", "Buscando canciones…"))
+        else {
+            if (songs.isNotEmpty()) {
+                Text(
+                    t("${songs.size} songs", "${songs.size} canciones"),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+            }
+            SongList(songs, vm, currentId)
+        }
+    }
+}
+
+/**
+ * Explorador de carpetas: subcarpetas arriba y canciones de esta carpeta abajo.
+ * Mantener presionada una carpeta abre la lista rápida con esa carpeta marcada.
+ */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun FolderView(dir: String, vm: PlayerViewModel, currentId: Long?, onOpen: (String) -> Unit) {
     val lib by MusicRepository.library.collectAsState()
     val subfolders = remember(lib, dir) { lib.subfolders(dir) }
     val songs = remember(lib, dir) { lib.songsInFolder(dir) }
     val all = remember(lib, dir) { lib.songsUnderFolder(dir) }
+    var quickList by remember { mutableStateOf<String?>(null) }
+    quickList?.let { start -> QuickListScreen(start, vm) { quickList = null } }
     LazyColumn(Modifier.fillMaxSize()) {
         if (all.isNotEmpty()) {
             item { PlayShuffleRow({ vm.playSongs(all) }, { vm.playSongs(all, shuffle = true) }) }
+            item {
+                TextButton(onClick = { quickList = dir }, modifier = Modifier.padding(horizontal = 8.dp)) {
+                    Icon(Icons.Rounded.Checklist, null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(t("Make a list with this folder", "Hacer lista con esta carpeta"))
+                }
+            }
         }
         items(subfolders, key = { it.first }) { (path, count) ->
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .clickable { onOpen(path) }
+                    .combinedClickable(
+                        onLongClickLabel = t("Make a list", "Hacer lista"),
+                        onLongClick = { quickList = path },
+                        onClick = { onOpen(path) },
+                    )
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -439,12 +495,16 @@ private fun FolderView(dir: String, vm: PlayerViewModel, currentId: Long?, onOpe
 
 // ---------------- Playlists ----------------
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PlaylistsTab(vm: PlayerViewModel, onOpen: (String) -> Unit) {
     val playlists by PlaylistStore.playlists.collectAsState()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val follows by PlaylistStore.follows.collectAsState()
     var creating by remember { mutableStateOf(false) }
+    var fromFolders by remember { mutableStateOf(false) }
+    if (fromFolders) QuickListScreen(null, vm) { fromFolders = false }
     var name by remember { mutableStateOf("") }
 
     val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -461,7 +521,7 @@ private fun PlaylistsTab(vm: PlayerViewModel, onOpen: (String) -> Unit) {
 
     LazyColumn(Modifier.fillMaxSize()) {
         item {
-            Row(
+            FlowRow(
                 Modifier
                     .fillMaxWidth()
                     .padding(8.dp),
@@ -469,6 +529,9 @@ private fun PlaylistsTab(vm: PlayerViewModel, onOpen: (String) -> Unit) {
             ) {
                 TextButton(onClick = { creating = true }) {
                     Icon(Icons.Rounded.Add, null); Spacer(Modifier.width(4.dp)); Text(t("New", "Nueva"))
+                }
+                TextButton(onClick = { fromFolders = true }) {
+                    Icon(Icons.Rounded.Checklist, null); Spacer(Modifier.width(4.dp)); Text(t("From folders", "Desde carpetas"))
                 }
                 TextButton(onClick = { importer.launch(arrayOf("audio/x-mpegurl", "audio/mpegurl", "application/vnd.apple.mpegurl", "*/*")) }) {
                     Icon(Icons.Rounded.FileDownload, null); Spacer(Modifier.width(4.dp)); Text(t("Import .m3u", "Importar .m3u"))
@@ -491,7 +554,8 @@ private fun PlaylistsTab(vm: PlayerViewModel, onOpen: (String) -> Unit) {
                         .weight(1f)
                 ) {
                     Text(p.name, fontWeight = FontWeight.Medium)
-                    Text(t("${p.paths.size} songs", "${p.paths.size} canciones"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    val songs = t("${p.paths.size} songs", "${p.paths.size} canciones")
+                    Text(if (p.name in follows) songs + t(" · follows folders", " · sigue carpetas") else songs, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -518,6 +582,8 @@ private fun PlaylistDetail(name: String, vm: PlayerViewModel, currentId: Long?, 
     val playlist: Playlist = playlists.firstOrNull { it.name == name } ?: return
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val follows by PlaylistStore.follows.collectAsState()
+    val follow = follows[name]
     var confirmDelete by remember { mutableStateOf(false) }
     val songs = remember(playlist) { playlist.songs() }
 
@@ -539,6 +605,27 @@ private fun PlaylistDetail(name: String, vm: PlayerViewModel, currentId: Long?, 
             )
         }
         item { PlayShuffleRow({ vm.playSongs(songs) }, { vm.playSongs(songs, shuffle = true) }) }
+        if (follow != null) item {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Rounded.Folder, null, tint = MaterialTheme.colorScheme.primary)
+                val names = follow.folders.joinToString(", ") { folderDisplayName(it) }
+                Text(
+                    t("Adds new songs from: $names", "Añade sola lo nuevo de: $names"),
+                    maxLines = 3, overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 12.dp),
+                )
+                TextButton(onClick = { PlaylistStore.unfollow(playlist.name) }) { Text(t("Stop", "Dejar de seguir")) }
+            }
+        }
         if (songs.isEmpty()) item { EmptyMessage(t("Empty playlist. Add songs from the ⋮ menu on each song.", "Playlist vacía. Añade canciones desde el menú ⋮ de cada canción.")) }
         itemsIndexed(songs) { i, s ->
             SongRow(

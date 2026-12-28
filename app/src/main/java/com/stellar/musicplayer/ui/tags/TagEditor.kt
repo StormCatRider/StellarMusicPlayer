@@ -40,6 +40,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -61,10 +62,12 @@ import com.stellar.musicplayer.data.ArtworkLoader
 import com.stellar.musicplayer.data.LyricsLoader
 import com.stellar.musicplayer.data.MusicRepository
 import com.stellar.musicplayer.data.Song
+import com.stellar.musicplayer.data.TagOverrides
 import com.stellar.musicplayer.playback.QueueOrder
 import com.stellar.musicplayer.ui.components.Artwork
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -138,6 +141,49 @@ object TagWriter {
         work?.delete()
         backup?.delete()
         result
+    }
+
+    /** Lo que de verdad dice el archivo (Android puede tener datos viejos). null si no se puede leer. */
+    suspend fun read(song: Song): TagOverrides.Tags? = withContext(Dispatchers.IO) {
+        runCatching {
+            TagOptionSingleton.getInstance().setAndroid(true)
+            val tag = AudioFileIO.read(File(song.path)).tag ?: return@runCatching null
+            fun get(key: FieldKey) = runCatching { tag.getFirst(key) }.getOrNull().orEmpty().trim()
+            TagOverrides.Tags(
+                get(FieldKey.TITLE), get(FieldKey.ARTIST), get(FieldKey.ALBUM), get(FieldKey.ALBUM_ARTIST), get(FieldKey.GENRE),
+                year = get(FieldKey.YEAR).take(4).toIntOrNull() ?: 0,
+                track = get(FieldKey.TRACK).substringBefore('/').toIntOrNull() ?: 0,
+            )
+        }.getOrNull()
+    }
+
+    /**
+     * Hace que la biblioteca muestre lo recién escrito y devuelve la canción ya actualizada.
+     * 1. Pide a Android que vuelva a leer el archivo.
+     * 2. Si sigue con lo anterior, le cambia la fecha (Android se salta los que cree iguales) y lo pide otra vez.
+     * 3. Si aun así no cambia, Stellar recuerda los datos por su cuenta ([TagOverrides]).
+     */
+    suspend fun refreshLibrary(context: Context, song: Song, edit: TagEdit): Song? {
+        val tags = TagOverrides.Tags(
+            edit.title.trim(), edit.artist.trim(), edit.album.trim(), edit.albumArtist.trim(), edit.genre.trim(),
+            edit.year.toIntOrNull() ?: 0, edit.track.toIntOrNull() ?: 0,
+        )
+        fun upToDate(s: Song?) = s != null && TagOverrides.edited(s, tags) == s
+
+        TagOverrides.remove(song.path)
+        rescan(context, song.path)
+        MusicRepository.scan()
+        if (upToDate(MusicRepository.songByPath(song.path))) return MusicRepository.songByPath(song.path)
+
+        delay(1_100) // Android compara la fecha en segundos
+        withContext(Dispatchers.IO) { runCatching { File(song.path).setLastModified(System.currentTimeMillis()) } }
+        rescan(context, song.path)
+        MusicRepository.scan()
+        if (upToDate(MusicRepository.songByPath(song.path))) return MusicRepository.songByPath(song.path)
+
+        withContext(Dispatchers.IO) { TagOverrides.put(song.path, tags) }
+        MusicRepository.scan()
+        return MusicRepository.songByPath(song.path)
     }
 
     private fun applyEdit(file: File, edit: TagEdit) {
@@ -234,6 +280,18 @@ fun TagEditorDialog(song: Song, onDismiss: () -> Unit) {
     var removeArt by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
 
+    // Mostrar lo que dice el archivo, no lo que recuerda Android. Sin pisar lo que ya se haya escrito.
+    LaunchedEffect(song.path) {
+        val file = TagWriter.read(song) ?: return@LaunchedEffect
+        if (title == song.title && file.title.isNotEmpty()) title = file.title
+        if (artist == song.artist && file.artist.isNotEmpty()) artist = file.artist
+        if (album == song.album && file.album.isNotEmpty()) album = file.album
+        if (albumArtist == song.albumArtist && file.albumArtist.isNotEmpty()) albumArtist = file.albumArtist
+        if (genre == song.genre && file.genre.isNotEmpty()) genre = file.genre
+        if (year == song.year.toString() && file.year > 0) year = file.year.toString()
+        if (track == song.trackInDisc.toString() && file.track > 0) track = file.track.toString()
+    }
+
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) scope.launch {
             newArt = withContext(Dispatchers.IO) { TagWriter.prepareImage(context, uri) }
@@ -259,11 +317,9 @@ fun TagEditorDialog(song: Song, onDismiss: () -> Unit) {
                 val edit = TagEdit(title, artist, album, albumArtist, genre, year, track, newArt, removeArt)
                 val error = TagWriter.write(context, song, edit).exceptionOrNull()
                 val message = if (error == null) {
-                    TagWriter.rescan(context, song.path)
-                    MusicRepository.scan()
+                    val updated = TagWriter.refreshLibrary(context, song, edit)
                     if (edit.artwork != null || edit.removeArtwork) AdaptiveColors.forget(song)
                     ArtworkLoader.clear()
-                    val updated = MusicRepository.songByPath(song.path)
                     if (updated != null) QueueOrder.refresh(updated)
                     fun same(wanted: String, now: String?) = wanted.isBlank() || wanted.trim() == now?.trim()
                     if (same(edit.title, updated?.title) && same(edit.artist, updated?.artist) && same(edit.album, updated?.album)) {
