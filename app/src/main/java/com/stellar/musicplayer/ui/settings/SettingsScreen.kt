@@ -68,6 +68,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.stellar.musicplayer.ui.SupportButton
 import com.stellar.musicplayer.R
 import com.stellar.musicplayer.ui.theme.themedLogo
 import com.stellar.musicplayer.data.ArtworkLoader
@@ -318,15 +319,8 @@ fun SettingsScreen(onBack: () -> Unit) {
                         )
                     }
                 }
-                // Donaciones
-                OutlinedButton(
-                    onClick = {
-                        runCatching {
-                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(KOFI_URL)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                        }
-                    },
-                    modifier = Modifier.padding(top = 12.dp),
-                ) { Text(t("☕ Support on Ko-fi", "☕ Apoyar en Ko-fi")) }
+                // Apoyo: cambia según la versión (GitHub o Google Play), ver ui/Support.kt
+                SupportButton()
                 Text(
                     t("For God so loved the world that he gave his one and only Son, ", "Tanto amó Dios al mundo que le envió a su Hijo único, para que todo el que crea en Él ") +
                         t("that whoever believes in him shall not perish but have eternal life.", "no se pierda, sino tenga vida eterna."),
@@ -549,6 +543,3 @@ private fun ThemePickerDialog(onEdit: (StellarPalette) -> Unit, onDismiss: () ->
         }
     }
 }
-
-/** Página de Ko-fi para apoyar el desarrollo. */
-const val KOFI_URL = "https://ko-fi.com/stormcatrider"

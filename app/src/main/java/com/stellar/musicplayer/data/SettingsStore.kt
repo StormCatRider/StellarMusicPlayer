@@ -67,7 +67,7 @@ data class Settings(
     val detectNeutralCovers: Boolean = true,
     /** Idioma: "system" (el del teléfono), "es" o "en". */
     val language: String = "system",
-    /** Aviso de Ko-fi: 0 = aún no, 1 = se mostró a los 1,000 min y eligió "Ahora no", 2 = ya no se muestra. */
+    /** Aviso de apoyo (solo en la versión de GitHub): 0 = aún no, 1 = se mostró a los 1,000 min y eligió "Ahora no", 2 = ya no se muestra. */
     val donationStage: Int = 0,
     /** Minutos escuchados cuando se mostró el primer aviso (para que el segundo no salga enseguida). */
     val donationShownAtMin: Long = 0L,

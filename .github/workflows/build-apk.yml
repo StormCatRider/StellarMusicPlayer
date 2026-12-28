@@ -28,10 +28,27 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug --stacktrace
-          cp app/build/outputs/apk/debug/app-debug.apk StellarMusicPlayer.apk
+          cp app/build/outputs/apk/github/debug/app-github-debug.apk StellarMusicPlayer.apk
+          cp app/build/outputs/apk/play/debug/app-play-debug.apk StellarMusicPlayer-play.apk
 
-      - name: Guardar APK como artefacto
+      # Busca el enlace de Ko-fi dentro de cada APK: debe estar en la de GitHub y nunca en la de Google Play
+      - name: Revisar que la version de Play no lleve Ko-fi
+        run: |
+          tiene_kofi() { unzip -p "$1" 'classes*.dex' | grep -a -i -c 'ko-fi' || true; }
+          github=$(tiene_kofi StellarMusicPlayer.apk)
+          play=$(tiene_kofi StellarMusicPlayer-play.apk)
+          echo "GitHub: $github | Play: $play"
+          test "$github" -gt 0
+          test "$play" -eq 0
+
+      - name: Guardar APK de GitHub como artefacto
         uses: actions/upload-artifact@v4
         with:
           name: StellarMusicPlayer-apk
           path: StellarMusicPlayer.apk
+
+      - name: Guardar APK de Google Play como artefacto
+        uses: actions/upload-artifact@v4
+        with:
+          name: StellarMusicPlayer-play-apk
+          path: StellarMusicPlayer-play.apk

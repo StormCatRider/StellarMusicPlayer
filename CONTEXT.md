@@ -1,7 +1,7 @@
 # CONTEXT.md — Stellar Music Player
 
 > **Para chats nuevos:** adjunta este archivo al inicio para continuar el proyecto sin repetir todo.
-> Última actualización: 28 dic 2026 · v1.1.20 (rama `sin-marcas-ajenas`). Hasta el PR #27 (v1.1.19) ya está en `main`.
+> Última actualización: 28 dic 2026 · v1.1.21 (rama `version-google-play`). Hasta el PR #27 (v1.1.19) ya está en `main`.
 
 ---
 
@@ -9,7 +9,8 @@
 
 **Stellar Music Player** es el reproductor de música **personal y 100 % offline** del usuario para Android. Se maneja con navegación en cruz.
 
-- Por ahora se instala directo en su teléfono; **podría salir en Play Store**. Antes hay que revisar `MANAGE_EXTERNAL_STORAGE` y el botón de Ko-fi (reglas de Google).
+- Por ahora se instala directo en su teléfono; **podría salir en Play Store**. Antes hay que revisar `MANAGE_EXTERNAL_STORAGE` (reglas de Google).
+- **Dos versiones del mismo código** (variantes de Gradle, no ramas de Git): `github` (con Ko-fi, `src/github`) y `play` (sin Ko-fi, `src/play`). Lo único distinto es `ui/Support.kt`; todo lo demás va en `src/main`. Actions falla si "ko-fi" aparece en la APK de Play.
 - **Sin alusiones a otras marcas, apps o productos** en textos, código, recursos ni documentos. Excepción decidida por el usuario: "Daily Mix" se queda.
 - Repositorio: **https://github.com/StormCatRider/StellarMusicPlayer** (público).
 - Mascota y marca: **gatos**. El usuario usa gatos en todas sus apps (Moon Cat Launcher, Gym Cat…).
@@ -196,8 +197,8 @@
   - `rememberCoverInfo(song)` devuelve color + tipo; `musicBackground(tint, info = …)`. El widget usa el color real de estas portadas.
 - **Adaptativa + tonos más notorios:** `AudioPulse` guarda un promedio lento (~5 s) por banda (`lowAvg/midAvg/highAvg`). `toneWeights(pulse, contrast)` mezcla el peso de siempre con uno relativo (banda ÷ su promedio, normalizado y elevado a 1+4·contraste). `ToneFx` usa la "Fuerza de los tonos" como contraste: en matiz el giro llega hasta ~2×, en mezcla el color de tonos pesa más, y en zonas por frecuencia se enciende la banda que destaca. Con "Pulso suave en golpes" los tonos reaccionan más rápido (τ 0.5–0.18 s). El modo "tones" sin Adaptativa no cambia (contraste 0).
   - Deslizadores (solo en "matiz" y "mezcla"): **Qué tanto sigue a la música** (`adaptiveTonesMix`, el contraste), **Qué tan vivo** (`adaptiveTonesVivid`: 0 casi gris, 0.5 normal, 1 muy vivo; saturación con luminancia limitada; en la portada difuminada con matriz de saturación) y **Cuánto gira** / **Cuánto se mezcla** (`adaptiveTonesSpan`: matiz de 15° a 120°, o mezcla de 10 % a 95 %).
-- **Acerca de:** versión real, botón "Apoyar en Ko-fi" (`KOFI_URL` = https://ko-fi.com/stormcatrider) y Jn 3,16.
-- **Aviso de Ko-fi** (`ui/DonationPrompt.kt`): a los 1,000 min escuchados (`StatsDb.totalMinutes`), con el gatito tocadiscos. "Ahora no" → una última vez a los 3,000 (y ≥2,000 min después del primero). "Apoyar" o el segundo aviso → ya no sale (`donationStage` 0/1/2).
+- **Acerca de:** versión real, botón "Apoyar en Ko-fi" (`SupportButton`, solo versión `github`; https://ko-fi.com/stormcatrider) y Jn 3,16.
+- **Aviso de Ko-fi** (`DonationPrompt` en `src/github/.../ui/Support.kt`, solo versión `github`): a los 1,000 min escuchados (`StatsDb.totalMinutes`), con el gatito tocadiscos. "Ahora no" → una última vez a los 3,000 (y ≥2,000 min después del primero). "Apoyar" o el segundo aviso → ya no sale (`donationStage` 0/1/2).
 - **Idiomas (inglés/español)** (`data/I18n.kt`): cada texto visible es `t("English", "Español")` donde se usa (igual que Alpha Blocker). Ajustes → Idioma: "El del teléfono" (por defecto: español si el teléfono está en español, si no inglés), Español o English. El idioma es estado de Compose: al cambiarlo todo se redibuja sin perder la pantalla; además se vuelve a leer la biblioteca (nombres como "Artista desconocido"). Listas con nombres traducibles (`Palettes.builtIn`, `StatsPeriod.label`) son `get()` para no quedarse en un idioma. El widget usa `values/strings.xml` (inglés) y `values-es` (español) y sigue el idioma del teléfono. **Al agregar textos nuevos, siempre con `t(...)`.**
 - **Sin portada:** `Artwork` muestra el gato en el vinilo (`stellar_vinyl_cat`); mientras carga, un cuadro liso (sin parpadeo). El fondo sigue usando los colores del tema.
   - Notificación / pantalla de bloqueo: `StellarBitmapLoader` (en `MediaLibrarySession`). Si el archivo no trae portada, busca como la app (`ArtworkLoader`, por el id en `extras` de los metadatos, `stellar.songId`) y si no hay, el gato.
@@ -339,6 +340,7 @@ app/src/main/java/com/stellar/musicplayer/
 
 ## 9. Ideas pendientes
 
+- **Propina con el cobro de Google en la versión `play`** (decidido): en `src/play/.../ui/Support.kt`, con Play Billing. Necesita la app dada de alta en Play Console, un perfil de pagos y el producto "propina" creado ahí.
 - Gradle 9 / AGP 9.x (compatibilidad con Java 25).
 - Firma fija vía GitHub Secrets.
 - Crossfade real con dos ExoPlayer.
@@ -379,4 +381,5 @@ app/src/main/java/com/stellar/musicplayer/
 | 1.1.17 | #25 | Añadir una canción a varias playlists a la vez, con casillas |
 | 1.1.18 | #26 | Repetir: se guarda el modo y se ve claro cuál está activo |
 | 1.1.19 | #27 | Filtro Hi-Fi (Sin pérdida / Hi-Res) en la búsqueda y la Biblioteca; lista rápida por carpetas; playlists que siguen carpetas; la biblioteca se relee sola; las etiquetas editadas se ven aunque Android no las actualice |
-| 1.1.20 | — | Sin alusiones a otras marcas o apps: el tema por defecto se llama Brasa y el resumen anual, "Mi año"; el icono se reacomoda solo al actualizar |
+| 1.1.20 | #28 | Sin alusiones a otras marcas o apps: el tema por defecto se llama Brasa y el resumen anual, "Mi año"; el icono se reacomoda solo al actualizar |
+| 1.1.21 | — | Dos versiones: GitHub (con Ko-fi) y Google Play (sin Ko-fi, lista para la propina de Google) |
